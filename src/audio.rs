@@ -25,7 +25,9 @@ const CHANNELS: u8 = 2;
 const BYTES_PER_FRAME: usize = 4 * CHANNELS as usize; // f32le stereo = 8 bytes
 const CHUNK_FRAMES: usize = 512; // ~10.6ms per write for crisp pause/volume/EQ latency
 const CHUNK_BYTES: usize = CHUNK_FRAMES * BYTES_PER_FRAME;
-const FADE_IN_FRAMES: u64 = 1200; // ~25ms smooth soft fade-in (eliminates clicks/pops)
+const FADE_IN_FRAMES: u64 = 1680; // ~35ms smooth anti-click fade-in
+const FADE_OUT_FRAMES: usize = 960; // ~20ms anti-click decay tail on pause/skip
+const GAIN_RAMP_STEP: f32 = 1.0 / 960.0; // ~20ms smooth volume/mute slew
 const OPUS_MAX_FRAME_SAMPLES: usize = 5760; // max 120ms @ 48kHz
 
 #[derive(Debug, Clone)]
@@ -864,8 +866,37 @@ struct DspContext<'a> {
     eq: StereoEqBank,
     frames_written: u64,
     fade_frames_done: u64,
+    smoothed_gain: f32,
+    last_frame: (f32, f32),
     was_paused: bool,
     out_bytes: Vec<u8>,
+}
+
+/// Generates a ~20ms linear anti-click fade-out tail from `last_frame` down to silence.
+fn build_fade_out_tail(last_frame: (f32, f32), frames: usize) -> Vec<u8> {
+    if last_frame.0.abs() < 1e-4 && last_frame.1.abs() < 1e-4 {
+        return Vec::new();
+    }
+    let mut out = Vec::with_capacity(frames * BYTES_PER_FRAME);
+    let denom = frames.max(1) as f32;
+    for i in 0..frames {
+        let scale = 1.0 - ((i + 1) as f32 / denom);
+        out.extend_from_slice(&soft_clip(last_frame.0 * scale).to_le_bytes());
+        out.extend_from_slice(&soft_clip(last_frame.1 * scale).to_le_bytes());
+    }
+    out
+}
+
+#[inline]
+fn slew_gain(current: f32, target: f32, step: f32) -> f32 {
+    let diff = target - current;
+    if diff.abs() <= step {
+        target
+    } else if diff > 0.0 {
+        current + step
+    } else {
+        current - step
+    }
 }
 
 impl<'a> DspContext<'a> {
@@ -896,14 +927,28 @@ impl<'a> DspContext<'a> {
             eq: StereoEqBank::new(),
             frames_written: 0,
             fade_frames_done: 0,
+            smoothed_gain: 0.0,
+            last_frame: (0.0, 0.0),
             was_paused: false,
             out_bytes: Vec::with_capacity(CHUNK_BYTES * 4),
         }
     }
 
+    fn write_anti_click_fade_out(&mut self, stream: &PulseStream<'_>) {
+        let tail = build_fade_out_tail(self.last_frame, FADE_OUT_FRAMES);
+        if !tail.is_empty() {
+            let _ = stream.write(&tail);
+        }
+        self.last_frame = (0.0, 0.0);
+        self.smoothed_gain = 0.0;
+    }
+
     fn wait_if_paused(&mut self, stream: &PulseStream<'_>) -> bool {
         loop {
             if self.generation.load(Ordering::SeqCst) != self.my_gen {
+                if !self.was_paused {
+                    self.write_anti_click_fade_out(stream);
+                }
                 stream.flush();
                 return false;
             }
@@ -911,10 +956,12 @@ impl<'a> DspContext<'a> {
                 if self.was_paused {
                     self.was_paused = false;
                     self.fade_frames_done = 0;
+                    self.smoothed_gain = 0.0;
                 }
                 return true;
             }
             if !self.was_paused {
+                self.write_anti_click_fade_out(stream);
                 stream.flush();
                 self.was_paused = true;
             }
@@ -970,11 +1017,13 @@ impl<'a> DspContext<'a> {
                 } else {
                     1.0
                 };
-                let g = gain * fade;
-                self.out_bytes
-                    .extend_from_slice(&soft_clip(l * g).to_le_bytes());
-                self.out_bytes
-                    .extend_from_slice(&soft_clip(r * g).to_le_bytes());
+                self.smoothed_gain = slew_gain(self.smoothed_gain, gain, GAIN_RAMP_STEP);
+                let g = self.smoothed_gain * fade;
+                let out_l = soft_clip(l * g);
+                let out_r = soft_clip(r * g);
+                self.last_frame = (out_l, out_r);
+                self.out_bytes.extend_from_slice(&out_l.to_le_bytes());
+                self.out_bytes.extend_from_slice(&out_r.to_le_bytes());
             }
 
             if stream.write(&self.out_bytes).is_err() {
@@ -1909,5 +1958,30 @@ mod tests {
         server.join().unwrap();
         assert_eq!(got.len(), payload.len());
         assert_eq!(got, payload);
+    }
+
+    #[test]
+    fn test_anti_click_ramp_smooths_edges() {
+        // Silent frame skips fade-out allocation
+        assert!(build_fade_out_tail((0.0, 0.0), FADE_OUT_FRAMES).is_empty());
+
+        // Non-zero frame decays monotonically to exact 0.0
+        let tail = build_fade_out_tail((0.5, -0.5), 100);
+        assert_eq!(tail.len(), 100 * BYTES_PER_FRAME);
+        let first_l = f32::from_le_bytes(tail[0..4].try_into().unwrap());
+        let last_l = f32::from_le_bytes(tail[tail.len() - 8..tail.len() - 4].try_into().unwrap());
+        let last_r = f32::from_le_bytes(tail[tail.len() - 4..].try_into().unwrap());
+        assert!(first_l > 0.45 && first_l < 0.5);
+        assert!(last_l.abs() < 1e-6);
+        assert!(last_r.abs() < 1e-6);
+
+        // Gain slew steps smoothly toward target without snapping
+        let g1 = slew_gain(0.0, 1.0, GAIN_RAMP_STEP);
+        assert!((g1 - GAIN_RAMP_STEP).abs() < 1e-6);
+        let mut g = 0.0;
+        for _ in 0..1000 {
+            g = slew_gain(g, 1.0, GAIN_RAMP_STEP);
+        }
+        assert!((g - 1.0).abs() < 1e-6);
     }
 }

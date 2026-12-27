@@ -367,6 +367,29 @@ fn default_eq_bands() -> [f32; 10] {
     [0.0; 10]
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SinkPresetRule {
+    pub sink_match: String,
+    pub preset_name: String,
+}
+
+pub fn default_sink_preset_rules() -> Vec<SinkPresetRule> {
+    vec![
+        SinkPresetRule {
+            sink_match: "cmf buds 2".into(),
+            preset_name: "CMF-Buds-2-Clarity".into(),
+        },
+        SinkPresetRule {
+            sink_match: "qcy".into(),
+            preset_name: "QCY-H2-Pro-Balanced".into(),
+        },
+        SinkPresetRule {
+            sink_match: "h2 pro".into(),
+            preset_name: "QCY-H2-Pro-Balanced".into(),
+        },
+    ]
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {
     pub volume: f32,
@@ -414,6 +437,8 @@ pub struct AppConfig {
     pub auto_pause_on_sink_change: bool,
     #[serde(default = "default_true")]
     pub auto_easyeffects_preset: bool,
+    #[serde(default = "default_sink_preset_rules")]
+    pub easyeffects_sink_rules: Vec<SinkPresetRule>,
 }
 
 impl Default for AppConfig {
@@ -465,6 +490,7 @@ impl Default for AppConfig {
             selected_easyeffects_preset: None,
             auto_pause_on_sink_change: true,
             auto_easyeffects_preset: true,
+            easyeffects_sink_rules: default_sink_preset_rules(),
         }
     }
 }

@@ -1,6 +1,18 @@
 # KMusic
 
+[![CI](https://github.com/Arda-Aras103/kmusic/actions/workflows/ci.yml/badge.svg)](https://github.com/Arda-Aras103/kmusic/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Arda-Aras103/kmusic)](https://github.com/Arda-Aras103/kmusic/releases)
+
 Native Rust (`egui` / `eframe`) YouTube Music desktop client built for **Fedora Linux + KDE Plasma 6 (Wayland)** with Tokyo Night theming, in-process audio decoding, synced lyrics, MPRIS2, global KDE shortcuts, PipeWire sink awareness, and a Plasma 6 top-panel widget.
+
+## Screenshots
+
+![KMusic Home and Now Playing Drawer](assets/kmusic-home.jpg)
+
+**KDE Plasma 6 Top-Panel Widget (`org.kde.plasma.kmusic`):**
+
+![KDE Plasma 6 Top-Panel Widget](assets/plasma-widget.png)
 
 ## Highlights
 
@@ -9,7 +21,7 @@ Native Rust (`egui` / `eframe`) YouTube Music desktop client built for **Fedora 
 - **Synced Lyrics (LRCLIB + YouTube Music Fallback):** Fetches timestamped LRC lyrics from [LRCLIB](https://lrclib.net) with live line highlighting, toggleable auto-scroll (`● Sync`), and **click-any-line to seek**, falling back cleanly to YouTube Music lyrics.
 - **Fast In-Process Audio Engine (`symphonia` + `libopus` + PipeWire):**
   - Pure-Rust InnerTube `VISIONOS` `/player` resolver with HTTP/2 connection pooling, verified `visitorData`, automatic 2-stage HTTP 403 recovery (`yt-dlp` fallback), hover-debounced prefetch, and shuffle-aware next-track pre-caching.
-  - Zero-spawn in-process `symphonia` + `dlopen("libopus.so.0")` decode directly to PipeWire (`PaBufferAttr` 20ms `prebuf`), single-connection `TeeCacheReader` stream+cache, and **`ResumableHttpReader`** automatic HTTP `Range` (`206`) reconnect on mid-stream network drops.
+  - Zero-spawn in-process `symphonia` + `dlopen("libopus.so.0")` decode directly to PipeWire (`PaBufferAttr` 20ms `prebuf`), anti-click fade-in/out ramps (~35ms/20ms) & smooth volume slewing, single-connection `TeeCacheReader` stream+cache, and **`ResumableHttpReader`** automatic HTTP `Range` (`206`) reconnect on mid-stream network drops.
   - Live 10-band biquad Equalizer, `loudnessDb` normalization, SponsorBlock (`music_offtopic`) auto-skip, and seamless `ffmpeg` fallback.
 - **Full YouTube Music Account & Playlist Sync:**
   - Safely reads Zen Browser / Firefox `cookies.sqlite` via a read-only temp snapshot (with Brand Account `X-Goog-PageId` auto-detection) using `SAPISIDHASH`.
@@ -21,7 +33,7 @@ Native Rust (`egui` / `eframe`) YouTube Music desktop client built for **Fedora 
   - **Full MPRIS2 (`org.mpris.MediaPlayer2.kmusic`):** Play/Pause, Next/Previous, Seek, Volume, writable `Shuffle` & `LoopStatus`, high-res local `file://` (544×544) cover art for KDE lock screen & widgets, and `OpenUri`.
   - **Global Shortcuts & D-Bus CLI (`dev.ardaaras.KMusic`):** `Meta+Shift+M` (show/hide), `Meta+Alt+L` (like + OSD), `Meta+Alt+D` (dislike + vault & skip + OSD), `Meta+Alt+S` (Shazam), plus `kmusic://` URI handler and kernel `flock` single-instance guard.
   - **Plasma 6 Top-Panel Widget (`org.kde.plasma.kmusic`):** Compact Tokyo Night mini Now-Playing pill (`♪ Track — Artist` + `⏮ ⏯ ⏭ 👍 👎`).
-  - **PipeWire Sink Awareness:** Auto-pauses when Bluetooth/headphones disconnect to laptop speakers and optionally syncs matching EasyEffects presets on playback start.
+  - **PipeWire Sink Awareness:** Auto-pauses when Bluetooth/headphones disconnect to laptop speakers and supports customizable **headphone → EasyEffects preset** rules in Settings.
 
 ## Requirements (Fedora Linux)
 

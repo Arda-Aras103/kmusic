@@ -1131,11 +1131,17 @@ impl Controller {
     }
 
     fn sync_playback_outputs(&mut self, seeked_to: Option<f64>) {
-        let (snap, auto_ee) = self
+        let (snap, auto_ee, ee_rules) = self
             .state
             .read()
-            .map(|s| (s.playback.clone(), s.config.auto_easyeffects_preset))
-            .unwrap_or_else(|_| (PlaybackSnapshot::default(), false));
+            .map(|s| {
+                (
+                    s.playback.clone(),
+                    s.config.auto_easyeffects_preset,
+                    s.config.easyeffects_sink_rules.clone(),
+                )
+            })
+            .unwrap_or_else(|_| (PlaybackSnapshot::default(), false, Vec::new()));
 
         if let Ok(mut ms) = self.mpris_snap.write() {
             *ms = snap.clone();
@@ -1159,11 +1165,11 @@ impl Controller {
             }
         }
 
-        // Auto-select EasyEffects headphone preset (CMF Buds 2 / QCY H2 Pro) when playback starts
+        // Auto-select matching EasyEffects headphone preset when playback starts
         let is_now_playing = snap.status == PlaybackStatus::Playing;
-        if is_now_playing && !self.was_playing_last_sync && auto_ee {
-            thread::spawn(|| {
-                let _ = crate::system_audio::sync_easyeffects_for_current_sink();
+        if is_now_playing && !self.was_playing_last_sync && auto_ee && !ee_rules.is_empty() {
+            thread::spawn(move || {
+                let _ = crate::system_audio::sync_easyeffects_for_current_sink_with_rules(&ee_rules);
             });
         }
         self.was_playing_last_sync = is_now_playing;
@@ -1506,19 +1512,22 @@ impl Controller {
                 }
             }
             ExternalControl::ActiveSinkChanged(_desc) => {
-                let (auto_ee, is_playing) = self
+                let (auto_ee, is_playing, ee_rules) = self
                     .state
                     .read()
                     .map(|s| {
                         (
                             s.config.auto_easyeffects_preset,
                             s.playback.status == PlaybackStatus::Playing,
+                            s.config.easyeffects_sink_rules.clone(),
                         )
                     })
-                    .unwrap_or((false, false));
-                if auto_ee && is_playing {
-                    thread::spawn(|| {
-                        let _ = crate::system_audio::sync_easyeffects_for_current_sink();
+                    .unwrap_or((false, false, Vec::new()));
+                if auto_ee && is_playing && !ee_rules.is_empty() {
+                    thread::spawn(move || {
+                        let _ = crate::system_audio::sync_easyeffects_for_current_sink_with_rules(
+                            &ee_rules,
+                        );
                     });
                 }
             }

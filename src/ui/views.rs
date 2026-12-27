@@ -2384,6 +2384,97 @@ pub fn render_settings(
                 {
                     cfg_changed = true;
                 }
+                if cfg.auto_easyeffects_preset {
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new("Headphone → EasyEffects preset rules (substring match on PipeWire sink name):")
+                            .size(11.5)
+                            .color(TEXT_MUTED),
+                    );
+                    let mut remove_rule_idx: Option<usize> = None;
+                    for (idx, rule) in cfg.easyeffects_sink_rules.iter().enumerate() {
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(format!(
+                                    "\"{}\"  →  {}",
+                                    rule.sink_match, rule.preset_name
+                                ))
+                                .size(12.0)
+                                .monospace()
+                                .color(TEXT),
+                            );
+                            if ui
+                                .small_button("✕")
+                                .on_hover_text("Remove rule")
+                                .clicked()
+                            {
+                                remove_rule_idx = Some(idx);
+                            }
+                        });
+                    }
+                    if let Some(i) = remove_rule_idx {
+                        cfg.easyeffects_sink_rules.remove(i);
+                        cfg_changed = true;
+                    }
+
+                    let sink_key = egui::Id::new("settings_new_ee_sink");
+                    let preset_key = egui::Id::new("settings_new_ee_preset");
+                    let mut new_sink: String = ui
+                        .ctx()
+                        .data(|d| d.get_temp(sink_key))
+                        .unwrap_or_default();
+                    let mut new_preset: String = ui
+                        .ctx()
+                        .data(|d| d.get_temp(preset_key))
+                        .unwrap_or_default();
+
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut new_sink)
+                                .hint_text("Device keyword (e.g. wh-1000)")
+                                .desired_width(180.0),
+                        );
+                        ui.label(RichText::new("→").color(TEXT_DIM));
+                        if snap.easyeffects_presets.is_empty() {
+                            ui.add(
+                                egui::TextEdit::singleline(&mut new_preset)
+                                    .hint_text("EasyEffects preset name")
+                                    .desired_width(170.0),
+                            );
+                        } else {
+                            let selected_lbl = if new_preset.is_empty() {
+                                "Select preset...".to_string()
+                            } else {
+                                new_preset.clone()
+                            };
+                            egui::ComboBox::from_id_salt("settings_ee_preset_combo")
+                                .selected_text(selected_lbl)
+                                .width(175.0)
+                                .show_ui(ui, |ui| {
+                                    for p in &snap.easyeffects_presets {
+                                        ui.selectable_value(&mut new_preset, p.clone(), p);
+                                    }
+                                });
+                        }
+                        let can_add = !new_sink.trim().is_empty() && !new_preset.trim().is_empty();
+                        if ui
+                            .add_enabled(can_add, egui::Button::new("+ Add").small())
+                            .clicked()
+                        {
+                            cfg.easyeffects_sink_rules.push(crate::models::SinkPresetRule {
+                                sink_match: new_sink.trim().to_string(),
+                                preset_name: new_preset.trim().to_string(),
+                            });
+                            new_sink.clear();
+                            new_preset.clear();
+                            cfg_changed = true;
+                        }
+                    });
+                    ui.ctx().data_mut(|d| {
+                        d.insert_temp(sink_key, new_sink);
+                        d.insert_temp(preset_key, new_preset);
+                    });
+                }
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new("MPRIS2 service (org.mpris.MediaPlayer2.kmusic) and direct PipeWire audio output are active (never triggers game-mode mpv rule).")

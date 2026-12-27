@@ -1,3 +1,4 @@
+use crate::models::SinkPresetRule;
 use crate::mpris::ExternalControl;
 use crossbeam_channel::Sender;
 use std::fs;
@@ -63,16 +64,22 @@ pub fn classify_sink_kind(name: &str, description: &str) -> SinkKind {
     SinkKind::Unknown
 }
 
-/// Maps active headphone/sink description to the matching EasyEffects output preset.
-pub fn preset_for_sink_description(description: &str) -> Option<&'static str> {
+/// Maps active headphone/sink description to the matching EasyEffects output preset
+/// using user-configured `SinkPresetRule`s (case-insensitive substring match).
+pub fn preset_for_sink_description_with_rules<'a>(
+    description: &str,
+    rules: &'a [SinkPresetRule],
+) -> Option<&'a str> {
     let d = description.to_lowercase();
-    if d.contains("cmf buds 2") {
-        Some("CMF-Buds-2-Clarity")
-    } else if d.contains("qcy") || d.contains("h2 pro") {
-        Some("QCY-H2-Pro-Balanced")
-    } else {
-        None
-    }
+    rules.iter().find_map(|rule| {
+        let needle = rule.sink_match.trim().to_lowercase();
+        let preset = rule.preset_name.trim();
+        if !needle.is_empty() && !preset.is_empty() && d.contains(&needle) {
+            Some(preset)
+        } else {
+            None
+        }
+    })
 }
 
 /// Queries current PipeWire default audio sink name and human-readable description.
@@ -207,15 +214,15 @@ fn write_ee_panel_active_preset(preset: &str) {
     }
 }
 
-/// Automatically loads the matching EasyEffects preset (e.g. `CMF-Buds-2-Clarity` or
-/// `QCY-H2-Pro-Balanced`) when KMusic plays on headphones, unless `game-mode` is active.
+/// Automatically loads the matching EasyEffects preset using configured sink rules
+/// when KMusic plays on headphones, unless `game-mode` is active.
 /// Returns `Some(preset_name)` if a preset switch was performed.
-pub fn sync_easyeffects_for_current_sink() -> Option<String> {
+pub fn sync_easyeffects_for_current_sink_with_rules(rules: &[SinkPresetRule]) -> Option<String> {
     if is_game_mode_active() {
         return None;
     }
     let sink = query_default_sink()?;
-    let target = preset_for_sink_description(&sink.description)?;
+    let target = preset_for_sink_description_with_rules(&sink.description, rules)?;
     if read_ee_panel_active_preset().as_deref() == Some(target) {
         return None;
     }
@@ -520,16 +527,43 @@ mod tests {
 
     #[test]
     fn test_preset_for_sink_description() {
+        let defaults = crate::models::default_sink_preset_rules();
         assert_eq!(
-            preset_for_sink_description("CMF Buds 2"),
+            preset_for_sink_description_with_rules("CMF Buds 2", &defaults),
             Some("CMF-Buds-2-Clarity")
         );
         assert_eq!(
-            preset_for_sink_description("QCY H2 Pro"),
+            preset_for_sink_description_with_rules("QCY H2 Pro", &defaults),
             Some("QCY-H2-Pro-Balanced")
         );
         assert_eq!(
-            preset_for_sink_description("Built-in Audio Analog Stereo"),
+            preset_for_sink_description_with_rules("Built-in Audio Analog Stereo", &defaults),
+            None
+        );
+    }
+
+    #[test]
+    fn test_custom_sink_preset_rules_matching() {
+        let rules = vec![
+            SinkPresetRule {
+                sink_match: "WH-1000XM5".into(),
+                preset_name: "Sony-Balanced".into(),
+            },
+            SinkPresetRule {
+                sink_match: "sennheiser".into(),
+                preset_name: "HD600-Harman".into(),
+            },
+        ];
+        assert_eq!(
+            preset_for_sink_description_with_rules("Sony WH-1000XM5 Bluetooth", &rules),
+            Some("Sony-Balanced")
+        );
+        assert_eq!(
+            preset_for_sink_description_with_rules("Sennheiser HD 600 USB DAC", &rules),
+            Some("HD600-Harman")
+        );
+        assert_eq!(
+            preset_for_sink_description_with_rules("Built-in Speakers", &rules),
             None
         );
     }
