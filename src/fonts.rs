@@ -4,6 +4,27 @@
 use eframe::egui::{self, FontData, FontDefinitions, FontFamily};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static KOREAN_FONT_LOADED: AtomicBool = AtomicBool::new(false);
+
+/// Returns true if `text` contains Korean Hangul characters.
+pub fn contains_hangul(text: &str) -> bool {
+    text.chars().any(|c| {
+        matches!(
+            c as u32,
+            0xAC00..=0xD7A3 | 0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F
+        )
+    })
+}
+
+/// Hint glibc on Linux to return freed heap arenas back to the OS.
+pub fn trim_heap_memory() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
 
 fn normalize_face_index(path: &Path, raw_index: u32) -> u32 {
     let is_ttc = path
@@ -119,7 +140,7 @@ fn load_unique(
     Some(name.to_owned())
 }
 
-pub fn system_font_definitions() -> Option<FontDefinitions> {
+pub fn system_font_definitions_with_options(include_korean: bool) -> Option<FontDefinitions> {
     let mut defs = FontDefinitions::empty();
     let mut loaded = Vec::new();
 
@@ -174,12 +195,17 @@ pub fn system_font_definitions() -> Option<FontDefinitions> {
         &mut loaded,
         &mut defs,
     );
-    let cjk_kr = load_unique(
-        "cjk_kr",
-        fc_match("Noto Sans CJK KR").or_else(|| fc_match(":lang=ko")),
-        &mut loaded,
-        &mut defs,
-    );
+    // Defer the ~32 MB NotoSansCJK-VF.ttc Korean collection until a Hangul title actually appears.
+    let cjk_kr = if include_korean {
+        load_unique(
+            "cjk_kr",
+            fc_match("Noto Sans CJK KR").or_else(|| fc_match(":lang=ko")),
+            &mut loaded,
+            &mut defs,
+        )
+    } else {
+        None
+    };
 
     let mut prop = vec![sans.clone()];
     let mut monos = vec![mono];
@@ -205,8 +231,20 @@ pub fn system_font_definitions() -> Option<FontDefinitions> {
 }
 
 pub fn apply_system_fonts(ctx: &egui::Context) {
-    if let Some(defs) = system_font_definitions() {
+    if let Some(defs) = system_font_definitions_with_options(false) {
         ctx.set_fonts(defs);
+        trim_heap_memory();
+    }
+}
+
+/// Lazily loads the Korean CJK font collection the first time Hangul text is encountered.
+pub fn ensure_korean_font_loaded(ctx: &egui::Context) {
+    if KOREAN_FONT_LOADED.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    if let Some(defs) = system_font_definitions_with_options(true) {
+        ctx.set_fonts(defs);
+        trim_heap_memory();
     }
 }
 
@@ -216,7 +254,41 @@ mod tests {
 
     #[test]
     fn test_system_fonts_cover_all_ui_glyphs_turkish_and_cjk() {
-        let defs = system_font_definitions().expect("system fonts should be available");
+        // Verify startup font chain (without heavy 32MB Korean TTC) covers Turkish, symbols, JP & ZH
+        let base_defs = system_font_definitions_with_options(false)
+            .expect("base system fonts should be available");
+        let base_ctx = egui::Context::default();
+        base_ctx.set_fonts(base_defs);
+        let base_required = concat!(
+            "ğĞüÜşŞıİöÖçÇ",
+            "·»—’•…←↑→↓↗↻⇄⌂⌕⏭⏮⏸▶●◷☰♡♥♪♫⚙⚠✓✕❚",
+            "空想メソロギヰ妖精帝國あいう周杰倫"
+        );
+        let _ = base_ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.label(base_required);
+            });
+        });
+        let base_missing: Vec<String> = base_ctx.fonts(|fonts| {
+            let mut guard = fonts.lock();
+            let font = guard.fonts.font(&egui::FontId::proportional(14.0));
+            let chars = font.characters();
+            base_required
+                .chars()
+                .filter(|ch| !chars.contains_key(ch))
+                .map(|ch| format!("'{ch}' (U+{:04X})", ch as u32))
+                .collect()
+        });
+        assert!(
+            base_missing.is_empty(),
+            "Missing glyphs in base font chain: {base_missing:?}"
+        );
+        assert!(contains_hangul("아이유"));
+        assert!(!contains_hangul("空想メソロギヰ"));
+
+        // Verify full chain (with lazy Korean enabled) covers Korean too
+        let defs = system_font_definitions_with_options(true)
+            .expect("full system fonts should be available");
         let ctx = egui::Context::default();
         ctx.set_fonts(defs);
         let _ = ctx.run(Default::default(), |ctx| {

@@ -68,6 +68,8 @@ pub struct KMusicApp {
     new_blocked_shelf: String,
     manual_cookie_input: String,
     seeking_preview: Option<f64>,
+    was_window_visible: bool,
+    last_hangul_state_ptr: usize,
 }
 
 impl KMusicApp {
@@ -115,6 +117,8 @@ impl KMusicApp {
             new_blocked_shelf: String::new(),
             manual_cookie_input,
             seeking_preview: None,
+            was_window_visible: true,
+            last_hangul_state_ptr: 0,
         }
     }
 
@@ -545,6 +549,22 @@ impl eframe::App for KMusicApp {
         }
 
         let snap = self.ctrl.state.snapshot();
+
+        // Release GPU cover textures while minimized to tray; covers reload from disk in ~10ms on restore
+        if !snap.window_visible && self.was_window_visible {
+            self.covers.clear_gpu_textures();
+        }
+        self.was_window_visible = snap.window_visible;
+
+        // Lazily load the ~32 MB Korean CJK font collection only if a Hangul title actually appears
+        let snap_ptr = std::sync::Arc::as_ptr(&snap) as usize;
+        if snap_ptr != self.last_hangul_state_ptr {
+            self.last_hangul_state_ptr = snap_ptr;
+            if state_contains_hangul(&snap) {
+                crate::fonts::ensure_korean_font_loaded(ctx);
+            }
+        }
+
         self.handle_global_shortcuts(ctx, &snap);
 
         let mut want_back = false;
@@ -818,4 +838,55 @@ impl eframe::App for KMusicApp {
         }
         let _ = self.ctrl.cmd_tx.send(AppCommand::Quit);
     }
+}
+
+fn state_contains_hangul(snap: &crate::controller::SharedAppState) -> bool {
+    use crate::fonts::contains_hangul;
+    use crate::models::ShelfItem;
+
+    let track_has = |t: &crate::models::Track| {
+        contains_hangul(&t.title) || contains_hangul(&t.artist) || contains_hangul(&t.album)
+    };
+    if snap.playback.current_track.as_ref().is_some_and(track_has) {
+        return true;
+    }
+    if snap
+        .lyrics
+        .plain
+        .as_deref()
+        .is_some_and(contains_hangul)
+        || snap.lyrics.synced.iter().any(|l| contains_hangul(&l.text))
+    {
+        return true;
+    }
+    if snap.queue.iter().take(40).any(track_has) {
+        return true;
+    }
+    if snap.home_shelves.iter().any(|s| {
+        contains_hangul(&s.title)
+            || s.items.iter().any(|it| match it {
+                ShelfItem::Track(t) => track_has(t),
+                ShelfItem::Playlist(p) => {
+                    contains_hangul(&p.title) || contains_hangul(&p.subtitle)
+                }
+            })
+    }) {
+        return true;
+    }
+    if let Some(ref pl) = snap.active_playlist {
+        if contains_hangul(&pl.title) || pl.tracks.iter().take(60).any(track_has) {
+            return true;
+        }
+    }
+    if let Some(ref sr) = snap.search_results {
+        if sr.tracks.iter().any(track_has)
+            || sr
+                .playlists
+                .iter()
+                .any(|p| contains_hangul(&p.title) || contains_hangul(&p.subtitle))
+        {
+            return true;
+        }
+    }
+    false
 }

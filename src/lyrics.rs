@@ -2,6 +2,7 @@ use crate::innertube::InnerTubeClient;
 use crate::models::{LyricLine, LyricsData, Track};
 use reqwest::blocking::Client;
 use serde::Deserialize;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 const LRCLIB_USER_AGENT: &str = "KMusic/0.1 (Native Rust YouTube Music client)";
@@ -156,17 +157,21 @@ fn primary_artist(artist: &str) -> String {
     trimmed.to_string()
 }
 
-fn lrclib_client() -> Option<Client> {
-    Client::builder()
-        .user_agent(LRCLIB_USER_AGENT)
-        .connect_timeout(Duration::from_secs(3))
-        .timeout(Duration::from_secs(5))
-        .build()
-        .ok()
+fn lrclib_client() -> &'static Client {
+    static HTTP: OnceLock<Client> = OnceLock::new();
+    HTTP.get_or_init(|| {
+        Client::builder()
+            .user_agent(LRCLIB_USER_AGENT)
+            .connect_timeout(Duration::from_secs(3))
+            .timeout(Duration::from_secs(5))
+            .pool_max_idle_per_host(2)
+            .build()
+            .expect("lrclib HTTP client")
+    })
 }
 
 fn query_lrclib(track: &Track) -> Option<LyricsData> {
-    let http = lrclib_client()?;
+    let http = lrclib_client();
     let raw_title = track.title.trim();
     let raw_artist = track.artist.trim();
     if raw_title.is_empty() {

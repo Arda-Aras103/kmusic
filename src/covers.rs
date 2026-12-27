@@ -7,16 +7,27 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
-/// Cap GPU texture memory for long-running tray sessions (~120 covers @ <=256x256 <= ~30 MB VRAM).
-const MAX_GPU_TEXTURES: usize = 120;
-const EVICT_GPU_TARGET: usize = 100;
+/// Cap GPU texture memory for long-running sessions (~64 covers @ <=256x256 <= ~16 MB VRAM).
+const MAX_GPU_TEXTURES: usize = 64;
+const EVICT_GPU_TARGET: usize = 48;
 /// Cap on-disk cover cache (~100 MB LRU).
 const MAX_COVER_DISK_BYTES: u64 = 100 * 1024 * 1024;
 const MAX_FAILED_URLS: usize = 512;
+
+fn shared_cover_http() -> &'static Client {
+    static HTTP: OnceLock<Client> = OnceLock::new();
+    HTTP.get_or_init(|| {
+        Client::builder()
+            .timeout(Duration::from_secs(12))
+            .pool_max_idle_per_host(4)
+            .build()
+            .expect("cover HTTP client")
+    })
+}
 
 pub struct CoverLoaded {
     pub url: String,
@@ -92,9 +103,7 @@ where
         .spawn(move || {
             let dir = covers_dir();
             let _ = fs::create_dir_all(&dir);
-            let Ok(http) = Client::builder().timeout(Duration::from_secs(10)).build() else {
-                return;
-            };
+            let http = shared_cover_http();
             let target_url = if let Ok(r) = http.get(&hi).send() {
                 if r.status().is_success() {
                     if let Ok(b) = r.bytes() {
@@ -190,20 +199,17 @@ impl CoverCache {
 
         let disk_writes = Arc::new(AtomicUsize::new(0));
 
-        // Spawn 2 small worker threads for snappy thumbnail loading
+        // Spawn 2 small worker threads sharing one pooled HTTP client for snappy thumbnail loading
         for _ in 0..2 {
             let rx = req_rx.clone();
             let tx = res_tx.clone();
             let dir = disk_dir.clone();
             let ctx = repaint_ctx.clone();
             let writes = Arc::clone(&disk_writes);
+            let http = shared_cover_http().clone();
             thread::Builder::new()
                 .name("kmusic-cover-loader".into())
                 .spawn(move || {
-                    let http = Client::builder()
-                        .timeout(Duration::from_secs(12))
-                        .build()
-                        .unwrap();
                     while let Ok(url) = rx.recv() {
                         let (color_img, wrote_new) = load_or_fetch(&http, &dir, &url);
                         if wrote_new {
@@ -271,6 +277,16 @@ impl CoverCache {
             self.in_flight.insert(url.to_string());
         }
         None
+    }
+
+    /// Releases all GPU cover textures (e.g. when minimized to system tray);
+    /// covers remain cached on disk for instant reload when the window is shown again.
+    pub fn clear_gpu_textures(&mut self) {
+        if !self.textures.is_empty() {
+            self.textures.clear();
+            self.last_used.clear();
+            crate::fonts::trim_heap_memory();
+        }
     }
 
     fn evict_gpu_if_needed(&mut self) {

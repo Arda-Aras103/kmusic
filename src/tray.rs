@@ -1,7 +1,6 @@
 use crate::mpris::ExternalControl;
 use crossbeam_channel::Sender;
-use ksni::blocking::{Handle, TrayMethods};
-use ksni::{Icon, MenuItem, ToolTip, Tray};
+use ksni::{Handle, Icon, MenuItem, ToolTip, Tray, TrayMethods};
 
 pub struct KMusicTray {
     pub now_playing: String,
@@ -11,14 +10,14 @@ pub struct KMusicTray {
 }
 
 impl KMusicTray {
-    pub fn spawn(control_tx: Sender<ExternalControl>) -> Option<Handle<Self>> {
+    pub async fn spawn_async(control_tx: Sender<ExternalControl>) -> Option<Handle<Self>> {
         let tray = Self {
             now_playing: "Stopped".into(),
             is_playing: false,
             control_tx,
             icon_cache: vec![build_tokyo_night_tray_icon()],
         };
-        tray.spawn().ok()
+        tray.spawn().await.ok()
     }
 }
 

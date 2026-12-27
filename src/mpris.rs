@@ -43,6 +43,10 @@ pub enum ExternalControl {
 pub enum MprisEvent {
     StateChanged,
     Seeked(f64),
+    UpdateTray {
+        now_playing: String,
+        is_playing: bool,
+    },
 }
 
 struct MediaPlayer2Root {
@@ -549,6 +553,11 @@ pub fn spawn_mpris_server(
             };
 
             rt.block_on(async move {
+                // Host the system tray on this same single-threaded Tokio runtime
+                // (avoids ksni::blocking spawning a 16-thread Tokio multi-thread pool)
+                let tray_handle =
+                    crate::tray::KMusicTray::spawn_async(control_tx.clone()).await;
+
                 // Retry briefly in case a previous instance is still releasing D-Bus during restart
                 let mut conn_opt = None;
                 for attempt in 0..6 {
@@ -609,6 +618,18 @@ pub fn spawn_mpris_server(
                         MprisEvent::Seeked(pos_secs) => {
                             let us = (pos_secs.max(0.0) * 1_000_000.0) as i64;
                             let _ = MediaPlayer2Player::seeked(emitter, us).await;
+                        }
+                        MprisEvent::UpdateTray {
+                            now_playing,
+                            is_playing,
+                        } => {
+                            if let Some(ref tray) = tray_handle {
+                                tray.update(move |t| {
+                                    t.now_playing = now_playing;
+                                    t.is_playing = is_playing;
+                                })
+                                .await;
+                            }
                         }
                     }
                 }

@@ -21,7 +21,6 @@ use crate::mpris::{spawn_mpris_server, ExternalControl, MprisEvent};
 use crate::resolver::{compute_loudness_gain, ResolvedStream, StreamResolver};
 use crate::shazam::{is_songrec_available, recognize_system_audio, ShazamMatch};
 use crate::sponsorblock::{SkipSegment, SponsorBlockClient};
-use crate::tray::KMusicTray;
 use crossbeam_channel::{select, tick, unbounded, Receiver, Sender};
 use eframe::egui;
 use rand::seq::SliceRandom;
@@ -955,7 +954,6 @@ pub fn start_controller(
         audio_tx,
     );
     let mpris_tx = spawn_mpris_server(Arc::clone(&mpris_snap), ext_tx.clone());
-    let tray_handle = KMusicTray::spawn(ext_tx.clone());
     crate::system_audio::spawn_sink_watcher(ext_tx);
 
     let state_bg = Arc::clone(&state);
@@ -968,7 +966,6 @@ pub fn start_controller(
                 state: state_bg,
                 mpris_snap,
                 mpris_tx,
-                tray_handle,
                 innertube,
                 resolver,
                 sponsorblock,
@@ -1021,7 +1018,6 @@ struct Controller {
     state: Arc<StateStore>,
     mpris_snap: Arc<RwLock<PlaybackSnapshot>>,
     mpris_tx: tokio::sync::mpsc::UnboundedSender<MprisEvent>,
-    tray_handle: Option<ksni::blocking::Handle<KMusicTray>>,
     innertube: InnerTubeClient,
     resolver: StreamResolver,
     sponsorblock: SponsorBlockClient,
@@ -1174,21 +1170,19 @@ impl Controller {
         }
         self.was_playing_last_sync = is_now_playing;
 
-        if let Some(ref tray) = self.tray_handle {
-            let label = match &snap.current_track {
-                Some(t) if !t.artist.is_empty() => format!("{} — {}", t.title, t.artist),
-                Some(t) => t.title.clone(),
-                None => "Stopped".into(),
-            };
-            let is_playing = matches!(
-                snap.status,
-                PlaybackStatus::Playing | PlaybackStatus::Loading
-            );
-            tray.update(move |t| {
-                t.now_playing = label;
-                t.is_playing = is_playing;
-            });
-        }
+        let label = match &snap.current_track {
+            Some(t) if !t.artist.is_empty() => format!("{} — {}", t.title, t.artist),
+            Some(t) => t.title.clone(),
+            None => "Stopped".into(),
+        };
+        let is_playing = matches!(
+            snap.status,
+            PlaybackStatus::Playing | PlaybackStatus::Loading
+        );
+        let _ = self.mpris_tx.send(MprisEvent::UpdateTray {
+            now_playing: label,
+            is_playing,
+        });
 
         self.egui_ctx.request_repaint();
     }
