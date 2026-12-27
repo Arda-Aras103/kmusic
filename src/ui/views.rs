@@ -52,33 +52,25 @@ pub fn render_home(
 ) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("Home").size(22.0).strong().color(TEXT));
-        if snap.config.clean_home_shelves {
-            ui.label(
-                RichText::new("• Clean Feed On")
-                    .size(12.0)
-                    .color(GREEN),
-            );
-        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button("↻ Refresh").clicked() {
+            if ui
+                .add(egui::Button::new(RichText::new("↻").size(14.0)).min_size(Vec2::new(28.0, 26.0)))
+                .on_hover_text("Refresh")
+                .clicked()
+            {
                 let _ = cmd_tx.send(AppCommand::LoadHome);
             }
             let disc = snap.config.discovery_mode;
-            let disc_lbl = if disc {
-                "✓ Fresh Discovery: ON"
-            } else {
-                "Fresh Discovery"
-            };
             if ui
                 .add(
                     egui::Button::new(
-                        RichText::new(disc_lbl)
+                        RichText::new(if disc { "✓ Fresh" } else { "Fresh" })
                             .size(12.0)
                             .color(if disc { SURFACE } else { TEXT_MUTED }),
                     )
                     .fill(if disc { GREEN } else { CARD }),
                 )
-                .on_hover_text("Hide liked, disliked, and listened tracks so you discover fresh music")
+                .on_hover_text("Fresh Discovery Mode — hide liked, disliked, and listened tracks")
                 .clicked()
             {
                 let _ = cmd_tx.send(AppCommand::ToggleDiscoveryMode);
@@ -653,9 +645,11 @@ pub fn render_playlist_detail(
                 if ui
                     .add_enabled(
                         !visible_tracks.is_empty(),
-                        egui::Button::new(RichText::new("▶ Play All").strong().color(SURFACE))
-                            .fill(ACCENT),
+                        egui::Button::new(RichText::new("▶").size(14.0).strong().color(SURFACE))
+                            .fill(ACCENT)
+                            .min_size(Vec2::new(34.0, 26.0)),
                     )
+                    .on_hover_text("Play All")
                     .clicked()
                 {
                     let _ = cmd_tx.send(AppCommand::PlayTrack {
@@ -666,7 +660,12 @@ pub fn render_playlist_detail(
                 }
 
                 if ui
-                    .add_enabled(!visible_tracks.is_empty(), egui::Button::new("⇄ Shuffle & Play"))
+                    .add_enabled(
+                        !visible_tracks.is_empty(),
+                        egui::Button::new(RichText::new("⇄").size(14.0))
+                            .min_size(Vec2::new(30.0, 26.0)),
+                    )
+                    .on_hover_text("Shuffle & Play")
                     .clicked()
                 {
                     let mut shuffled = visible_tracks.clone();
@@ -678,7 +677,14 @@ pub fn render_playlist_detail(
                     });
                 }
 
-                if ui.button("↻ Refresh").clicked() {
+                if ui
+                    .add(
+                        egui::Button::new(RichText::new("↻").size(14.0))
+                            .min_size(Vec2::new(30.0, 26.0)),
+                    )
+                    .on_hover_text("Refresh")
+                    .clicked()
+                {
                     if pl.browse_id == "FEmusic_history" {
                         let _ = cmd_tx.send(AppCommand::LoadHistory);
                     } else {
@@ -688,12 +694,12 @@ pub fn render_playlist_detail(
 
                 if let Some((done, total, _)) = snap.bulk_download_progress {
                     ui.label(
-                        RichText::new(format!("↓ {done}/{total}..."))
+                        RichText::new(format!("↓ {done}/{total}"))
                             .size(12.0)
                             .color(ACCENT),
                     );
                 } else if !visible_tracks.is_empty() {
-                    ui.menu_button("↓ Download All", |ui| {
+                    ui.menu_button(RichText::new("↓").size(14.0), |ui| {
                         ui.set_min_width(185.0);
                         for fmt in [
                             DownloadFormat::Opus,
@@ -713,7 +719,9 @@ pub fn render_playlist_detail(
                                 ui.close_menu();
                             }
                         }
-                    });
+                    })
+                    .response
+                    .on_hover_text("Download All");
                 }
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1063,7 +1071,7 @@ pub fn render_track_row(
     });
 }
 
-// --- NOW PLAYING (FULL VIEW) & RIGHT DRAWER ---
+// --- YOUTUBE MUSIC NOW PLAYING VIEW ---
 
 #[allow(clippy::too_many_arguments)]
 pub fn render_now_playing(
@@ -1081,25 +1089,23 @@ pub fn render_now_playing(
     let total_h = ui.available_height();
 
     if total_w >= 720.0 {
-        let left_w = (total_w * 0.41).clamp(270.0, 410.0);
+        let left_w = (total_w * 0.45).clamp(290.0, 460.0);
         let right_w = (total_w - left_w - 20.0).max(280.0);
 
         ui.horizontal_top(|ui| {
-            // Left: YouTube Music-style hero artwork + metadata + quick actions
+            // Left: YouTube Music hero artwork + clean metadata
             ui.allocate_ui_with_layout(
                 Vec2::new(left_w, total_h),
                 egui::Layout::top_down(egui::Align::Center),
                 |ui| {
-                    ui.add_space(16.0);
+                    ui.add_space(((total_h - 420.0) * 0.35).clamp(16.0, 72.0));
                     render_now_playing_hero(ui, snap, cmd_tx, covers, page, search_query, left_w);
                 },
             );
 
-            ui.add_space(8.0);
-            ui.separator();
-            ui.add_space(8.0);
+            ui.add_space(10.0);
 
-            // Right: Up Next / Lyrics / Played tabs
+            // Right: YouTube Music underlined UP NEXT / LYRICS / PLAYED tabs
             ui.allocate_ui_with_layout(
                 Vec2::new(right_w, total_h),
                 egui::Layout::top_down(egui::Align::LEFT),
@@ -1110,7 +1116,6 @@ pub fn render_now_playing(
                         cmd_tx,
                         covers,
                         tab,
-                        false,
                         queue_filter,
                         save_queue_open,
                     );
@@ -1118,68 +1123,16 @@ pub fn render_now_playing(
             );
         });
     } else {
-        // Narrow window fallback: compact banner + tabs
-        render_compact_now_playing_card(ui, snap, covers);
-        ui.add_space(8.0);
         render_now_playing_tabs(
             ui,
             snap,
             cmd_tx,
             covers,
             tab,
-            false,
             queue_filter,
             save_queue_open,
         );
     }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn render_right_drawer(
-    ui: &mut egui::Ui,
-    snap: &SharedAppState,
-    cmd_tx: &Sender<AppCommand>,
-    covers: &mut CoverCache,
-    page: &mut ActivePage,
-    tab: &mut NowPlayingTab,
-    drawer_open: &mut bool,
-    queue_filter: &mut String,
-    save_queue_open: &mut bool,
-) {
-    // Header
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Now Playing").size(15.5).strong().color(TEXT));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .small_button("✕")
-                .on_hover_text("Close side panel")
-                .clicked()
-            {
-                *drawer_open = false;
-            }
-            if ui
-                .small_button("↗")
-                .on_hover_text("Expand to full Now Playing view")
-                .clicked()
-            {
-                *page = ActivePage::NowPlaying;
-            }
-        });
-    });
-
-    ui.add_space(6.0);
-    render_compact_now_playing_card(ui, snap, covers);
-    ui.add_space(8.0);
-    render_now_playing_tabs(
-        ui,
-        snap,
-        cmd_tx,
-        covers,
-        tab,
-        true,
-        queue_filter,
-        save_queue_open,
-    );
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1192,52 +1145,40 @@ fn render_now_playing_hero(
     search_query: &mut String,
     col_w: f32,
 ) {
-    let art_side = (col_w - 44.0).clamp(180.0, 296.0);
+    let art_side = (col_w - 48.0).clamp(200.0, 356.0);
     let Some(ref ct) = snap.playback.current_track else {
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(art_side), egui::Sense::hover());
-        ui.painter().rect_filled(rect, Rounding::same(14.0), CARD);
+        ui.painter().rect_filled(rect, Rounding::same(12.0), CARD);
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
             "♪",
-            egui::FontId::proportional(58.0),
+            egui::FontId::proportional(64.0),
             TEXT_DIM,
-        );
-        ui.add_space(14.0);
-        ui.label(
-            RichText::new("Nothing playing yet")
-                .size(16.0)
-                .strong()
-                .color(TEXT_MUTED),
-        );
-        ui.label(
-            RichText::new("Pick a track from Home, Search, or a playlist.")
-                .size(12.5)
-                .color(TEXT_DIM),
         );
         return;
     };
 
-    // Large artwork card
+    // Large YouTube Music hero artwork
     let mut drew = false;
     if let Some(ref url) = ct.thumbnail_url {
         if let Some(tex) = covers.get(url) {
             ui.add(
                 egui::Image::new(tex)
                     .fit_to_exact_size(Vec2::splat(art_side))
-                    .rounding(Rounding::same(14.0)),
+                    .rounding(Rounding::same(10.0)),
             );
             drew = true;
         }
     }
     if !drew {
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(art_side), egui::Sense::hover());
-        ui.painter().rect_filled(rect, Rounding::same(14.0), CARD);
+        ui.painter().rect_filled(rect, Rounding::same(10.0), CARD);
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
             "♪",
-            egui::FontId::proportional(58.0),
+            egui::FontId::proportional(64.0),
             ACCENT,
         );
     }
@@ -1297,137 +1238,6 @@ fn render_now_playing_hero(
             }
         }
     }
-
-    ui.add_space(10.0);
-    let is_local = ct.video_id.starts_with("local:");
-    if snap.playback.is_cached_playback {
-        ui.label(
-            RichText::new(if is_local {
-                "● Offline File"
-            } else {
-                "● Local Audio Cache"
-            })
-            .size(11.0)
-            .color(GREEN),
-        );
-        ui.add_space(6.0);
-    }
-
-    // Action chips
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
-        if !is_local {
-            let liked = snap.liked_ids.contains(&ct.video_id) || ct.is_liked;
-            let disliked = snap.disliked_ids.contains(&ct.video_id);
-            if thumb_up_button(ui, liked, if liked { "Remove like" } else { "Like" }) {
-                let _ = cmd_tx.send(AppCommand::ToggleLike(ct.clone()));
-            }
-            if thumb_down_button(
-                ui,
-                disliked,
-                if disliked {
-                    "Remove dislike"
-                } else {
-                    "Dislike (Vault & skip)"
-                },
-            ) {
-                let _ = cmd_tx.send(AppCommand::ToggleDislike(ct.clone()));
-            }
-            if ui.button("» Similar Radio").clicked() {
-                let _ = cmd_tx.send(AppCommand::StartRadio(ct.clone()));
-            }
-        }
-        let shuf = snap.config.shuffle;
-        if ui
-            .add(
-                egui::Button::new(
-                    RichText::new(if shuf { "⇄ Shuffle On" } else { "⇄ Shuffle" })
-                        .size(12.0)
-                        .color(if shuf { SURFACE } else { TEXT_MUTED }),
-                )
-                .fill(if shuf { ACCENT } else { CARD }),
-            )
-            .clicked()
-        {
-            let _ = cmd_tx.send(AppCommand::ToggleShuffle);
-        }
-        let ap = snap.config.autoplay_radio;
-        if ui
-            .add(
-                egui::Button::new(
-                    RichText::new(if ap { "✓ Autoplay" } else { "Autoplay" })
-                        .size(12.0)
-                        .color(if ap { SURFACE } else { TEXT_MUTED }),
-                )
-                .fill(if ap { GREEN } else { CARD }),
-            )
-            .clicked()
-        {
-            let _ = cmd_tx.send(AppCommand::ToggleAutoplay);
-        }
-    });
-}
-
-fn render_compact_now_playing_card(
-    ui: &mut egui::Ui,
-    snap: &SharedAppState,
-    covers: &mut CoverCache,
-) {
-    let Some(ref ct) = snap.playback.current_track else {
-        return;
-    };
-    egui::Frame::none()
-        .fill(CARD)
-        .stroke(egui::Stroke::new(1.0_f32, BORDER))
-        .rounding(Rounding::same(8.0))
-        .inner_margin(egui::Margin::same(8.0))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                let sz = Vec2::splat(42.0);
-                let mut drew = false;
-                if let Some(ref url) = ct.thumbnail_url {
-                    if let Some(tex) = covers.get(url) {
-                        ui.add(
-                            egui::Image::new(tex)
-                                .fit_to_exact_size(sz)
-                                .rounding(Rounding::same(5.0)),
-                        );
-                        drew = true;
-                    }
-                }
-                if !drew {
-                    let (rect, _) = ui.allocate_exact_size(sz, egui::Sense::hover());
-                    ui.painter().rect_filled(rect, 5.0, SURFACE);
-                    ui.painter().text(
-                        rect.center(),
-                        egui::Align2::CENTER_CENTER,
-                        "♪",
-                        egui::FontId::proportional(18.0),
-                        ACCENT,
-                    );
-                }
-                ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new("NOW PLAYING")
-                            .size(9.5)
-                            .strong()
-                            .color(ACCENT),
-                    );
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(&ct.title).size(13.0).strong().color(TEXT),
-                        )
-                        .truncate(),
-                    );
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(&ct.artist).size(11.5).color(TEXT_MUTED),
-                        )
-                        .truncate(),
-                    );
-                });
-            });
-        });
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1437,7 +1247,6 @@ fn render_now_playing_tabs(
     cmd_tx: &Sender<AppCommand>,
     covers: &mut CoverCache,
     tab: &mut NowPlayingTab,
-    is_drawer: bool,
     queue_filter: &mut String,
     save_queue_open: &mut bool,
 ) {
@@ -1445,30 +1254,46 @@ fn render_now_playing_tabs(
     let up_next_count = snap.queue.len().saturating_sub(up_next_start);
     let played_count = snap.played_history.len();
 
-    // Segmented Tab Bar
+    // YouTube Music-style underlined tab bar (UP NEXT | LYRICS | PLAYED)
+    let tab_w = (ui.available_width() / 3.0).max(80.0);
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.spacing_mut().item_spacing.x = 0.0;
         let tabs = [
-            (NowPlayingTab::UpNext, format!("Up Next ({up_next_count})")),
-            (NowPlayingTab::Lyrics, "Lyrics".to_string()),
-            (NowPlayingTab::Played, format!("Played ({played_count})")),
+            (NowPlayingTab::UpNext, format!("UP NEXT ({up_next_count})")),
+            (NowPlayingTab::Lyrics, "LYRICS".to_string()),
+            (NowPlayingTab::Played, format!("PLAYED ({played_count})")),
         ];
         for (t_val, lbl) in tabs {
             let active = *tab == t_val;
-            if ui
-                .add(
-                    egui::Button::new(
-                        RichText::new(lbl)
-                            .size(12.5)
-                            .strong()
-                            .color(if active { SURFACE } else { TEXT_MUTED }),
-                    )
-                    .fill(if active { ACCENT } else { CARD })
-                    .rounding(Rounding::same(6.0)),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .clicked()
-            {
+            let (rect, resp) =
+                ui.allocate_exact_size(Vec2::new(tab_w, 34.0), egui::Sense::click());
+            let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+            let p = ui.painter();
+            let col = if active {
+                TEXT
+            } else if resp.hovered() {
+                TEXT_MUTED
+            } else {
+                TEXT_DIM
+            };
+            p.text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                lbl,
+                egui::FontId::proportional(12.5),
+                col,
+            );
+            p.line_segment(
+                [
+                    egui::pos2(rect.left(), rect.bottom() - 1.0),
+                    egui::pos2(rect.right(), rect.bottom() - 1.0),
+                ],
+                egui::Stroke::new(
+                    if active { 2.0_f32 } else { 1.0_f32 },
+                    if active { ACCENT } else { BORDER },
+                ),
+            );
+            if resp.clicked() {
                 *tab = t_val;
                 if t_val == NowPlayingTab::Lyrics {
                     if let Some(ref ct) = snap.playback.current_track {
@@ -1480,30 +1305,32 @@ fn render_now_playing_tabs(
     });
 
     ui.add_space(8.0);
-    ui.separator();
-    ui.add_space(6.0);
 
     match *tab {
         NowPlayingTab::UpNext => {
-            // Toolbar
+            // Compact icon-only action toolbar + inline filter
             ui.horizontal(|ui| {
-                if snap.config.shuffle {
-                    ui.label(
-                        RichText::new("⇄ Shuffled order")
-                            .size(11.5)
-                            .color(ACCENT),
+                if up_next_count > 5 || !queue_filter.is_empty() {
+                    let reserve = 138.0 + if queue_filter.is_empty() { 0.0 } else { 24.0 };
+                    let w = (ui.available_width() - reserve).max(110.0);
+                    ui.add(
+                        egui::TextEdit::singleline(queue_filter)
+                            .hint_text("⌕")
+                            .desired_width(w)
+                            .margin(egui::Margin::symmetric(8.0, 4.0)),
                     );
-                } else {
-                    ui.label(
-                        RichText::new("Upcoming queue")
-                            .size(11.5)
-                            .color(TEXT_DIM),
-                    );
+                    if !queue_filter.is_empty()
+                        && ui.small_button("✕").on_hover_text("Clear filter").clicked()
+                    {
+                        queue_filter.clear();
+                    }
                 }
+
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     if ui
-                        .add_enabled(!snap.queue.is_empty(), egui::Button::new("Clear").small())
+                        .add_enabled(!snap.queue.is_empty(), egui::Button::new("✕").small())
+                        .on_hover_text("Clear queue")
                         .clicked()
                     {
                         let _ = cmd_tx.send(AppCommand::ClearQueue);
@@ -1513,49 +1340,24 @@ fn render_now_playing_tabs(
                             snap.queue.len() > 1,
                             egui::Button::new("Dedup").small(),
                         )
-                        .on_hover_text("Remove duplicate tracks from queue")
+                        .on_hover_text("Remove duplicate tracks")
                         .clicked()
                     {
                         let _ = cmd_tx.send(AppCommand::DeduplicateQueue);
                     }
                     if snap.is_authenticated
                         && ui
-                            .add_enabled(
-                                !snap.queue.is_empty(),
-                                egui::Button::new("Save").small(),
-                            )
-                            .on_hover_text("Save current queue as a YouTube Music playlist")
+                            .add_enabled(!snap.queue.is_empty(), egui::Button::new("+").small())
+                            .on_hover_text("Save queue as playlist")
                             .clicked()
                     {
                         *save_queue_open = true;
                     }
-                    if is_drawer {
-                        let shuf = snap.config.shuffle;
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new("⇄")
-                                        .size(12.0)
-                                        .color(if shuf { SURFACE } else { TEXT_MUTED }),
-                                )
-                                .fill(if shuf { ACCENT } else { CARD })
-                                .small(),
-                            )
-                            .on_hover_text(if shuf {
-                                "Shuffle: ON"
-                            } else {
-                                "Shuffle: OFF"
-                            })
-                            .clicked()
-                        {
-                            let _ = cmd_tx.send(AppCommand::ToggleShuffle);
-                        }
-                    }
                     if let Some(ref ct) = snap.playback.current_track {
                         if !ct.video_id.starts_with("local:")
                             && ui
-                                .small_button("» Radio")
-                                .on_hover_text("Queue similar tracks")
+                                .small_button("»")
+                                .on_hover_text("Queue similar tracks (Radio)")
                                 .clicked()
                         {
                             let _ = cmd_tx.send(AppCommand::StartRadio(ct.clone()));
@@ -1567,46 +1369,8 @@ fn render_now_playing_tabs(
 
             if up_next_count == 0 {
                 ui.add_space(12.0);
-                ui.label(
-                    RichText::new("No upcoming tracks in queue.")
-                        .size(13.0)
-                        .color(TEXT_MUTED),
-                );
-                if snap.config.autoplay_radio {
-                    ui.label(
-                        RichText::new("Autoplay will queue similar songs when this track ends.")
-                            .size(11.5)
-                            .color(TEXT_DIM),
-                    );
-                }
-                if let Some(ref ct) = snap.playback.current_track {
-                    if !ct.video_id.starts_with("local:") {
-                        ui.add_space(8.0);
-                        if ui.button("» Load Similar Tracks (Radio)").clicked() {
-                            let _ = cmd_tx.send(AppCommand::StartRadio(ct.clone()));
-                        }
-                    }
-                }
+                ui.label(RichText::new("Queue is empty.").size(13.0).color(TEXT_DIM));
                 return;
-            }
-
-            if up_next_count > 5 || !queue_filter.is_empty() {
-                ui.horizontal(|ui| {
-                    let w = (ui.available_width() - if queue_filter.is_empty() { 4.0 } else { 30.0 })
-                        .max(120.0);
-                    ui.add(
-                        egui::TextEdit::singleline(queue_filter)
-                            .hint_text("⌕ Filter queue...")
-                            .desired_width(w)
-                            .margin(egui::Margin::symmetric(8.0, 4.0)),
-                    );
-                    if !queue_filter.is_empty()
-                        && ui.small_button("✕").on_hover_text("Clear filter").clicked()
-                    {
-                        queue_filter.clear();
-                    }
-                });
-                ui.add_space(4.0);
             }
 
             let filter_lower = queue_filter.trim().to_lowercase();
@@ -1629,31 +1393,13 @@ fn render_now_playing_tabs(
                 up_next_count
             };
 
-            if is_filtered {
-                ui.label(
-                    RichText::new(format!(
-                        "{display_count} / {up_next_count} tracks matched"
-                    ))
-                    .size(11.0)
-                    .color(TEXT_DIM),
-                );
-                ui.add_space(2.0);
-                if display_count == 0 {
-                    ui.add_space(8.0);
-                    ui.label(
-                        RichText::new("No queued tracks match your filter.")
-                            .size(12.5)
-                            .color(TEXT_MUTED),
-                    );
-                    return;
-                }
+            if is_filtered && display_count == 0 {
+                ui.add_space(8.0);
+                ui.label(RichText::new("No matches.").size(12.5).color(TEXT_DIM));
+                return;
             }
 
-            let scroll_id = if is_drawer {
-                "drawer_up_next_scroll"
-            } else {
-                "now_playing_up_next_scroll"
-            };
+            let scroll_id = "now_playing_up_next_scroll";
             let drag_key = egui::Id::new(scroll_id).with("drag_from_idx");
             let mut drag_from: Option<usize> = if is_filtered {
                 None
@@ -1665,7 +1411,6 @@ fn render_now_playing_tabs(
             let mut drop_target: Option<usize> = None;
 
             let queue_len = snap.queue.len();
-            // Virtualized row rendering: prevents GPU cover LRU thrashing & jitter on 500+ track queues
             egui::ScrollArea::vertical()
                 .id_salt(scroll_id)
                 .auto_shrink([false, false])
@@ -1693,7 +1438,6 @@ fn render_now_playing_tabs(
                             .show(ui, |ui| {
                                 ui.set_height(34.0);
                                 ui.horizontal(|ui| {
-                                    // Vector 6-dot drag handle for reordering (disabled while filtered)
                                     if !is_filtered {
                                         let (grip_rect, grip_resp) = ui.allocate_exact_size(
                                             Vec2::new(16.0, 32.0),
@@ -1726,16 +1470,14 @@ fn render_now_playing_tabs(
                                         }
                                     }
 
-                                    if !is_drawer {
-                                        ui.add_sized(
-                                            Vec2::new(20.0, 32.0),
-                                            egui::Label::new(
-                                                RichText::new(format!("{:>2}", rel_idx + 1))
-                                                    .size(11.5)
-                                                    .color(TEXT_DIM),
-                                            ),
-                                        );
-                                    }
+                                    ui.add_sized(
+                                        Vec2::new(20.0, 32.0),
+                                        egui::Label::new(
+                                            RichText::new(format!("{:>2}", rel_idx + 1))
+                                                .size(11.5)
+                                                .color(TEXT_DIM),
+                                        ),
+                                    );
 
                                     let thumb_sz = Vec2::splat(34.0);
                                     let mut drew_thumb = false;
@@ -1755,9 +1497,7 @@ fn render_now_playing_tabs(
                                         ui.painter().rect_filled(r, Rounding::same(4.0), CARD);
                                     }
 
-                                    let controls_reserve = if is_drawer { 86.0 } else { 136.0 };
-                                    let info_w =
-                                        (ui.available_width() - controls_reserve).max(80.0);
+                                    let info_w = (ui.available_width() - 136.0).max(80.0);
                                     let clicked = ui
                                         .allocate_ui_with_layout(
                                             Vec2::new(info_w, 34.0),
@@ -1843,21 +1583,18 @@ fn render_now_playing_tabs(
                                                     to: queue_idx - 1,
                                                 });
                                             }
-                                            if !is_drawer {
-                                                ui.label(
-                                                    RichText::new(&t.duration_text)
-                                                        .size(11.0)
-                                                        .monospace()
-                                                        .color(TEXT_DIM),
-                                                );
-                                            }
+                                            ui.label(
+                                                RichText::new(&t.duration_text)
+                                                    .size(11.0)
+                                                    .monospace()
+                                                    .color(TEXT_DIM),
+                                            );
                                         },
                                     );
                                 });
                             })
                             .response;
 
-                        // Drop indicator line while dragging over another row
                         if let (Some(from), Some(pos)) = (drag_from, pointer_pos) {
                             if frame_resp.rect.contains(pos) && from != queue_idx {
                                 drop_target = Some(queue_idx);
@@ -1890,22 +1627,17 @@ fn render_now_playing_tabs(
         }
         NowPlayingTab::Lyrics => {
             let Some(ref ct) = snap.playback.current_track else {
-                ui.label(RichText::new("No track is currently playing.").color(TEXT_DIM));
+                ui.label(RichText::new("No track playing.").color(TEXT_DIM));
                 return;
             };
 
-            // Auto-fetch lyrics when track changes while Lyrics tab is open
             if !snap.lyrics_loading
                 && snap.lyrics_video_id.as_deref() != Some(ct.video_id.as_str())
             {
                 let _ = cmd_tx.send(AppCommand::LoadLyrics(ct.video_id.clone()));
             }
 
-            let scroll_id = if is_drawer {
-                "drawer_lyrics_scroll"
-            } else {
-                "now_playing_lyrics_scroll"
-            };
+            let scroll_id = "now_playing_lyrics_scroll";
             let follow_key = egui::Id::new(scroll_id).with("auto_follow");
             let mut auto_follow: bool = ui
                 .ctx()
@@ -1914,14 +1646,9 @@ fn render_now_playing_tabs(
             let has_synced = !snap.lyrics.synced.is_empty();
 
             ui.horizontal(|ui| {
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(format!("{} — {}", ct.title, ct.artist))
-                            .size(12.5)
-                            .color(ACCENT),
-                    )
-                    .truncate(),
-                );
+                if let Some(ref src) = snap.lyrics.source {
+                    ui.label(RichText::new(src).size(11.0).color(TEXT_DIM));
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
                     if ui
@@ -1935,36 +1662,29 @@ fn render_now_playing_tabs(
                         && ui
                             .add(
                                 egui::Button::new(
-                                    RichText::new(if auto_follow { "● Sync" } else { "Sync" })
-                                        .size(11.0)
+                                    RichText::new("●")
+                                        .size(10.0)
                                         .color(if auto_follow { SURFACE } else { TEXT_MUTED }),
                                 )
                                 .fill(if auto_follow { ACCENT } else { CARD })
                                 .small(),
                             )
-                            .on_hover_text("Auto-scroll to active lyric line")
+                            .on_hover_text(if auto_follow {
+                                "Auto-scroll: ON"
+                            } else {
+                                "Auto-scroll: OFF"
+                            })
                             .clicked()
                     {
                         auto_follow = !auto_follow;
                         ui.ctx().data_mut(|d| d.insert_temp(follow_key, auto_follow));
                     }
-                    if let Some(ref src) = snap.lyrics.source {
-                        let badge = if has_synced {
-                            format!("{src} · Synced")
-                        } else {
-                            src.clone()
-                        };
-                        ui.label(RichText::new(badge).size(10.5).color(TEXT_DIM));
-                    }
                 });
             });
-            ui.add_space(8.0);
+            ui.add_space(6.0);
 
             if snap.lyrics_loading {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(RichText::new("Fetching lyrics (LRCLIB / YT Music)...").color(TEXT_MUTED));
-                });
+                ui.spinner();
                 return;
             }
 
@@ -1983,7 +1703,7 @@ fn render_now_playing_tabs(
                         .data_mut(|d| d.insert_temp(last_line_key, Some(cur_marker)));
                 }
 
-                let base_sz = if is_drawer { 13.5 } else { 15.5 };
+                let base_sz = 15.5;
                 egui::ScrollArea::vertical()
                     .id_salt(scroll_id)
                     .auto_shrink([false, false])
@@ -2025,7 +1745,7 @@ fn render_now_playing_tabs(
                                 .inner;
 
                             let secs = line.time_secs.round() as u64;
-                            let tip = format!("Jump to {}:{:02}", secs / 60, secs % 60);
+                            let tip = format!("{}:{:02}", secs / 60, secs % 60);
                             let resp = resp
                                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                                 .on_hover_text(tip);
@@ -2042,32 +1762,21 @@ fn render_now_playing_tabs(
                     .id_salt(scroll_id)
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        ui.label(
-                            RichText::new(text)
-                                .size(if is_drawer { 13.5 } else { 15.0 })
-                                .color(TEXT),
-                        );
+                        ui.label(RichText::new(text).size(15.0).color(TEXT));
                     });
             } else {
-                ui.label(
-                    RichText::new("No lyrics found on LRCLIB or YouTube Music for this track.")
-                        .color(TEXT_DIM),
-                );
+                ui.label(RichText::new("Lyrics not available.").color(TEXT_DIM));
             }
         }
         NowPlayingTab::Played => {
             ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("Previous steps back through this list")
-                        .size(11.5)
-                        .color(TEXT_DIM),
-                );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
                         .add_enabled(
                             !snap.played_history.is_empty(),
-                            egui::Button::new("Clear").small(),
+                            egui::Button::new("✕").small(),
                         )
+                        .on_hover_text("Clear played history")
                         .clicked()
                     {
                         let _ = cmd_tx.send(AppCommand::ClearPlayedHistory);
@@ -2078,19 +1787,11 @@ fn render_now_playing_tabs(
 
             if snap.played_history.is_empty() {
                 ui.add_space(12.0);
-                ui.label(
-                    RichText::new("No tracks played yet in this session.")
-                        .size(13.0)
-                        .color(TEXT_MUTED),
-                );
+                ui.label(RichText::new("No played tracks yet.").size(13.0).color(TEXT_DIM));
                 return;
             }
 
-            let scroll_id = if is_drawer {
-                "drawer_played_scroll"
-            } else {
-                "now_playing_played_scroll"
-            };
+            let scroll_id = "now_playing_played_scroll";
             let hist_len = snap.played_history.len();
             egui::ScrollArea::vertical()
                 .id_salt(scroll_id)

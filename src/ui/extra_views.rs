@@ -108,10 +108,12 @@ pub fn render_artist(
                             .add_enabled(
                                 !artist.top_songs.is_empty(),
                                 egui::Button::new(
-                                    RichText::new("▶ Play Top Songs").strong().color(SURFACE),
+                                    RichText::new("▶").size(14.0).strong().color(SURFACE),
                                 )
-                                .fill(ACCENT),
+                                .fill(ACCENT)
+                                .min_size(Vec2::new(34.0, 26.0)),
                             )
+                            .on_hover_text("Play Top Songs")
                             .clicked()
                         {
                             let _ = cmd_tx.send(AppCommand::PlayTrack {
@@ -123,8 +125,10 @@ pub fn render_artist(
                         if ui
                             .add_enabled(
                                 !artist.top_songs.is_empty(),
-                                egui::Button::new("⇄ Shuffle"),
+                                egui::Button::new(RichText::new("⇄").size(14.0))
+                                    .min_size(Vec2::new(30.0, 26.0)),
                             )
+                            .on_hover_text("Shuffle")
                             .clicked()
                         {
                             let mut sh = artist.top_songs.clone();
@@ -135,7 +139,14 @@ pub fn render_artist(
                                 start_index: Some(0),
                             });
                         }
-                        if ui.button("↗ Share").clicked() {
+                        if ui
+                            .add(
+                                egui::Button::new(RichText::new("↗").size(14.0))
+                                    .min_size(Vec2::new(30.0, 26.0)),
+                            )
+                            .on_hover_text("Copy artist link")
+                            .clicked()
+                        {
                             let url = format!("https://music.youtube.com/channel/{}", artist.browse_id);
                             ui.ctx().copy_text(url);
                             let _ = cmd_tx.send(AppCommand::ShowToast("Artist link copied".into()));
@@ -274,10 +285,24 @@ pub fn render_offline(
                 .color(TEXT),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button("↻ Refresh").clicked() {
+            if ui
+                .add(
+                    egui::Button::new(RichText::new("↻").size(14.0))
+                        .min_size(Vec2::new(28.0, 26.0)),
+                )
+                .on_hover_text("Refresh")
+                .clicked()
+            {
                 let _ = cmd_tx.send(AppCommand::RefreshOfflineLibrary);
             }
-            if ui.button("Open Folder").clicked() {
+            if ui
+                .add(
+                    egui::Button::new(RichText::new("↗").size(14.0))
+                        .min_size(Vec2::new(28.0, 26.0)),
+                )
+                .on_hover_text("Open downloads folder")
+                .clicked()
+            {
                 let dir = downloads_dir();
                 let _ = std::process::Command::new("xdg-open").arg(dir).spawn();
             }
@@ -340,7 +365,6 @@ pub fn render_offline(
                     let _ = cmd_tx.send(AppCommand::UpdateConfig(cfg));
                 }
             }
-            ui.label(RichText::new("Default format:").size(11.5).color(TEXT_DIM));
         });
     });
 
@@ -365,22 +389,18 @@ pub fn render_offline(
             }
 
             if snap.downloaded_files.is_empty() {
-                ui.label(
-                    RichText::new(format!(
-                        "No downloaded tracks yet ({}). Use the … menu on any song to download as OPUS, MP3, or M4A.",
-                        downloads_dir().display()
-                    ))
-                    .color(TEXT_DIM),
-                );
+                ui.label(RichText::new("No downloads yet.").color(TEXT_DIM));
                 return;
             }
 
             ui.horizontal(|ui| {
                 if ui
                     .add(
-                        egui::Button::new(RichText::new("▶ Play All Offline").strong().color(SURFACE))
-                            .fill(ACCENT),
+                        egui::Button::new(RichText::new("▶").size(14.0).strong().color(SURFACE))
+                            .fill(ACCENT)
+                            .min_size(Vec2::new(34.0, 26.0)),
                     )
+                    .on_hover_text("Play All")
                     .clicked()
                 {
                     let tracks: Vec<Track> = snap
@@ -476,11 +496,12 @@ pub fn render_offline(
                                             if ui
                                                 .add(
                                                     egui::Button::new(
-                                                        RichText::new("▶ Play").color(SURFACE),
+                                                        RichText::new("▶").color(SURFACE),
                                                     )
                                                     .fill(ACCENT)
                                                     .small(),
                                                 )
+                                                .on_hover_text("Play")
                                                 .clicked()
                                             {
                                                 let _ = cmd_tx
@@ -495,10 +516,7 @@ pub fn render_offline(
         }
         OfflineTab::Cache => {
             if snap.cached_tracks.is_empty() {
-                ui.label(
-                    RichText::new("Local audio cache is empty. Tracks are cached automatically as you listen for instant offline playback.")
-                        .color(TEXT_DIM),
-                );
+                ui.label(RichText::new("Cache is empty.").color(TEXT_DIM));
                 return;
             }
 
@@ -507,13 +525,11 @@ pub fn render_offline(
                     snap.cached_tracks.iter().map(|c| c.track.clone()).collect();
                 if ui
                     .add(
-                        egui::Button::new(
-                            RichText::new("▶ Play Cache Offline")
-                                .strong()
-                                .color(SURFACE),
-                        )
-                        .fill(ACCENT),
+                        egui::Button::new(RichText::new("▶").size(14.0).strong().color(SURFACE))
+                            .fill(ACCENT)
+                            .min_size(Vec2::new(34.0, 26.0)),
                     )
+                    .on_hover_text("Play All")
                     .clicked()
                 {
                     let _ = cmd_tx.send(AppCommand::PlayTrack {
@@ -522,7 +538,14 @@ pub fn render_offline(
                         start_index: Some(0),
                     });
                 }
-                if ui.button("⇄ Shuffle").clicked() {
+                if ui
+                    .add(
+                        egui::Button::new(RichText::new("⇄").size(14.0))
+                            .min_size(Vec2::new(30.0, 26.0)),
+                    )
+                    .on_hover_text("Shuffle")
+                    .clicked()
+                {
                     let mut sh = all_tracks;
                     sh.shuffle(&mut rand::thread_rng());
                     let _ = cmd_tx.send(AppCommand::PlayTrack {
@@ -532,7 +555,14 @@ pub fn render_offline(
                     });
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Clear Cache").clicked() {
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new("✕").size(13.0))
+                                .min_size(Vec2::new(28.0, 26.0)),
+                        )
+                        .on_hover_text("Clear local cache")
+                        .clicked()
+                    {
                         let _ = cmd_tx.send(AppCommand::ClearAudioCache);
                     }
                 });
@@ -629,11 +659,12 @@ pub fn render_offline(
                                             if ui
                                                 .add(
                                                     egui::Button::new(
-                                                        RichText::new("▶ Play").color(SURFACE),
+                                                        RichText::new("▶").color(SURFACE),
                                                     )
                                                     .fill(ACCENT)
                                                     .small(),
                                                 )
+                                                .on_hover_text("Play")
                                                 .clicked()
                                             {
                                                 let queue_tracks: Vec<Track> = snap
@@ -676,20 +707,16 @@ pub fn render_vault(
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let on = snap.config.discovery_mode;
-            let btn_lbl = if on {
-                "✓ Fresh Discovery: ON"
-            } else {
-                "Fresh Discovery: OFF"
-            };
             if ui
                 .add(
                     egui::Button::new(
-                        RichText::new(btn_lbl)
+                        RichText::new(if on { "✓ Fresh" } else { "Fresh" })
                             .strong()
                             .color(if on { SURFACE } else { TEXT_MUTED }),
                     )
                     .fill(if on { GREEN } else { CARD }),
                 )
+                .on_hover_text("Fresh Discovery Mode — hide seen tracks from Home & Radio")
                 .clicked()
             {
                 let _ = cmd_tx.send(AppCommand::ToggleDiscoveryMode);
@@ -697,11 +724,13 @@ pub fn render_vault(
 
             if snap.vault_syncing {
                 ui.spinner();
-                ui.label(RichText::new("Syncing...").size(12.0).color(ACCENT));
             } else if snap.is_authenticated
                 && ui
-                    .button("↻ Sync from Account")
-                    .on_hover_text("Import liked songs and disliked history from YouTube Music")
+                    .add(
+                        egui::Button::new(RichText::new("↻").size(14.0))
+                            .min_size(Vec2::new(28.0, 26.0)),
+                    )
+                    .on_hover_text("Sync liked & disliked tracks from YouTube Music")
                     .clicked()
             {
                 let _ = cmd_tx.send(AppCommand::SyncVaultFromAccount);
@@ -710,19 +739,9 @@ pub fn render_vault(
     });
 
     ui.add_space(4.0);
-    ui.label(
-        RichText::new("Tracks you liked, disliked, or listened past 70% are collected here. When Fresh Discovery Mode is ON, they are hidden from Home & Radio so you keep discovering new music.")
-            .size(12.0)
-            .color(TEXT_MUTED),
-    );
-    ui.add_space(6.0);
-
     let mut hide_70 = snap.config.vault_hide_listened_70;
     if ui
-        .checkbox(
-            &mut hide_70,
-            "Auto-add unrated tracks listened >= 70% to the vault",
-        )
+        .checkbox(&mut hide_70, "Auto-add >= 70% listened")
         .changed()
     {
         let mut cfg = snap.config.clone();
@@ -779,22 +798,6 @@ pub fn render_vault(
         });
     });
 
-    if *tab == VaultTab::Disliked {
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new("Note: YouTube Music does not expose a dedicated Disliked playlist API, so past dislikes are scanned from your History; new dislikes in KMusic are captured immediately.")
-                .size(11.0)
-                .color(TEXT_DIM),
-        );
-    } else if *tab == VaultTab::Listened {
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new("Unrated tracks you listened past 70%. Use thumbs up/down on any row to move it into Liked or Disliked.")
-                .size(11.0)
-                .color(TEXT_DIM),
-        );
-    }
-
     ui.add_space(8.0);
     ui.separator();
     ui.add_space(6.0);
@@ -832,9 +835,11 @@ pub fn render_vault(
         if ui
             .add_enabled(
                 !tracks.is_empty(),
-                egui::Button::new(RichText::new("▶ Play All").strong().color(SURFACE))
-                    .fill(ACCENT),
+                egui::Button::new(RichText::new("▶").size(14.0).strong().color(SURFACE))
+                    .fill(ACCENT)
+                    .min_size(Vec2::new(34.0, 26.0)),
             )
+            .on_hover_text("Play All")
             .clicked()
         {
             let _ = cmd_tx.send(AppCommand::PlayTrack {
@@ -844,7 +849,12 @@ pub fn render_vault(
             });
         }
         if ui
-            .add_enabled(!tracks.is_empty(), egui::Button::new("⇄ Shuffle"))
+            .add_enabled(
+                !tracks.is_empty(),
+                egui::Button::new(RichText::new("⇄").size(14.0))
+                    .min_size(Vec2::new(30.0, 26.0)),
+            )
+            .on_hover_text("Shuffle")
             .clicked()
         {
             let mut sh = tracks.clone();
@@ -857,13 +867,20 @@ pub fn render_vault(
         }
         if !flt.is_empty() {
             ui.label(
-                RichText::new(format!("{} / {} matched", visible.len(), entries.len()))
+                RichText::new(format!("{} / {}", visible.len(), entries.len()))
                     .size(11.5)
                     .color(TEXT_DIM),
             );
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button("Clear Bucket").clicked() {
+            if ui
+                .add(
+                    egui::Button::new(RichText::new("✕").size(13.0))
+                        .min_size(Vec2::new(28.0, 26.0)),
+                )
+                .on_hover_text("Clear bucket")
+                .clicked()
+            {
                 let _ = cmd_tx.send(AppCommand::VaultClearBucket(bucket));
             }
         });
@@ -902,7 +919,7 @@ pub fn render_vault(
                                 ui.painter().rect_filled(r, 4.0, SURFACE);
                             }
                             let is_unrated_tab = *tab == VaultTab::Listened;
-                            let reserve = if is_unrated_tab { 248.0 } else { 185.0 };
+                            let reserve = if is_unrated_tab { 164.0 } else { 112.0 };
                             let text_w = (ui.available_width() - reserve).max(120.0);
                             let clicked_info = ui
                                 .allocate_ui_with_layout(
@@ -948,8 +965,8 @@ pub fn render_vault(
                                 |ui| {
                                     ui.spacing_mut().item_spacing.x = 4.0;
                                     if ui
-                                        .small_button("Remove")
-                                        .on_hover_text("Return track to discovery feed")
+                                        .small_button("✕")
+                                        .on_hover_text("Remove from vault")
                                         .clicked()
                                     {
                                         let _ = cmd_tx
@@ -973,12 +990,11 @@ pub fn render_vault(
                                     }
                                     if ui
                                         .add(
-                                            egui::Button::new(
-                                                RichText::new("▶ Play").color(SURFACE),
-                                            )
-                                            .fill(ACCENT)
-                                            .small(),
+                                            egui::Button::new(RichText::new("▶").color(SURFACE))
+                                                .fill(ACCENT)
+                                                .small(),
                                         )
+                                        .on_hover_text("Play")
                                         .clicked()
                                     {
                                         let _ = cmd_tx.send(AppCommand::PlayTrack {

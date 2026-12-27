@@ -17,7 +17,7 @@ Native Rust (`egui` / `eframe`) YouTube Music desktop client built for **Fedora 
 ## Highlights
 
 - **Tokyo Night Native UI (`egui` + System Font Chain):** Low memory footprint, Wayland-native, zero Electron/WebView overhead. Automatically loads system `fontconfig` sans/mono/symbol/CJK fonts (Turkish, Japanese, Korean, Chinese) alongside crisp vector icons.
-- **Now Playing + Spotify-Style Right Drawer:** Full split-view *Now Playing* page plus a toggleable, resizable side drawer (`Q` / `L`) with virtualized `Up Next`, `Lyrics`, and `Played` tabs, drag-and-drop queue reordering, queue search filter, duplicate removal (`Dedup`), real Fisher-Yates shuffle, and true playback history (`Previous` always steps back through what actually played).
+- **YouTube Music-Style Player Bar & Now Playing:** Full-width top-edge seek bar, left transport controls + timer, centered cover/title/thumbs, right volume/repeat/shuffle/autoplay/lyrics/`▲▼` toggle, and a clean split *Now Playing* view with underlined `UP NEXT` / `LYRICS` / `PLAYED` tabs, drag-and-drop queue reordering, queue filter, `Dedup`, real Fisher-Yates shuffle, and true playback history.
 - **Synced Lyrics (LRCLIB + YouTube Music Fallback):** Fetches timestamped LRC lyrics from [LRCLIB](https://lrclib.net) with live line highlighting, toggleable auto-scroll (`● Sync`), and **click-any-line to seek**, falling back cleanly to YouTube Music lyrics.
 - **Fast In-Process Audio Engine (`symphonia` + `libopus` + PipeWire):**
   - Pure-Rust InnerTube `VISIONOS` `/player` resolver with HTTP/2 connection pooling, verified `visitorData`, automatic 2-stage HTTP 403 recovery (`yt-dlp` fallback), hover-debounced prefetch, and shuffle-aware next-track pre-caching.

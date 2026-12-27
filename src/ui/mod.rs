@@ -42,7 +42,6 @@ pub struct KMusicApp {
     nav_forward: Vec<ActivePage>,
     last_tracked_page: ActivePage,
     now_playing_tab: NowPlayingTab,
-    right_drawer_open: bool,
 
     // UI-only local widget state
     search_query: String,
@@ -93,7 +92,6 @@ impl KMusicApp {
             nav_forward: Vec::new(),
             last_tracked_page: ActivePage::Home,
             now_playing_tab: NowPlayingTab::UpNext,
-            right_drawer_open: false,
             search_query: String::new(),
             search_filter: SearchFilter::All,
             focus_search_next_frame: false,
@@ -268,29 +266,31 @@ impl KMusicApp {
                 let _ = self.ctrl.cmd_tx.send(AppCommand::Previous);
             } else if i.key_pressed(egui::Key::M) {
                 let _ = self.ctrl.cmd_tx.send(AppCommand::ToggleMute);
+            } else if i.key_pressed(egui::Key::Escape) && self.page == ActivePage::NowPlaying {
+                trigger_back = true;
             } else if !i.modifiers.ctrl && !i.modifiers.alt && i.key_pressed(egui::Key::Q) {
-                if self.page == ActivePage::NowPlaying {
-                    self.now_playing_tab = NowPlayingTab::UpNext;
-                } else if self.right_drawer_open && self.now_playing_tab == NowPlayingTab::UpNext {
-                    self.right_drawer_open = false;
+                if self.page == ActivePage::NowPlaying
+                    && self.now_playing_tab == NowPlayingTab::UpNext
+                {
+                    trigger_back = true;
                 } else {
                     self.now_playing_tab = NowPlayingTab::UpNext;
-                    self.right_drawer_open = true;
+                    self.page = ActivePage::NowPlaying;
                 }
             } else if !i.modifiers.ctrl && !i.modifiers.alt && i.key_pressed(egui::Key::L) {
-                if self.page == ActivePage::NowPlaying {
-                    self.now_playing_tab = NowPlayingTab::Lyrics;
-                } else if self.right_drawer_open && self.now_playing_tab == NowPlayingTab::Lyrics {
-                    self.right_drawer_open = false;
+                if self.page == ActivePage::NowPlaying
+                    && self.now_playing_tab == NowPlayingTab::Lyrics
+                {
+                    trigger_back = true;
                 } else {
                     self.now_playing_tab = NowPlayingTab::Lyrics;
-                    self.right_drawer_open = true;
-                }
-                if let Some(ref ct) = snap.playback.current_track {
-                    let _ = self
-                        .ctrl
-                        .cmd_tx
-                        .send(AppCommand::LoadLyrics(ct.video_id.clone()));
+                    self.page = ActivePage::NowPlaying;
+                    if let Some(ref ct) = snap.playback.current_track {
+                        let _ = self
+                            .ctrl
+                            .cmd_tx
+                            .send(AppCommand::LoadLyrics(ct.video_id.clone()));
+                    }
                 }
             } else if !i.modifiers.alt && i.key_pressed(egui::Key::ArrowRight) {
                 let cur = self
@@ -570,14 +570,13 @@ impl eframe::App for KMusicApp {
         let mut want_back = false;
         let mut want_forward = false;
 
-        // 1. Bottom persistent player bar
+        // 1. Bottom persistent YouTube Music-style player bar (full-width seek bar on top edge)
         egui::TopBottomPanel::bottom("kmusic_player_bar")
-            .exact_height(84.0)
+            .exact_height(72.0)
             .frame(
                 egui::Frame::none()
                     .fill(SURFACE)
-                    .stroke(egui::Stroke::new(1.0_f32, theme::BORDER))
-                    .inner_margin(egui::Margin::symmetric(14.0, 10.0)),
+                    .inner_margin(egui::Margin::ZERO),
             )
             .show(ctx, |ui| {
                 player_bar::render_player_bar(
@@ -587,7 +586,6 @@ impl eframe::App for KMusicApp {
                     &mut self.covers,
                     &mut self.page,
                     &mut self.now_playing_tab,
-                    &mut self.right_drawer_open,
                     &mut want_back,
                     &mut self.search_query,
                     &mut self.seeking_preview,
@@ -624,33 +622,6 @@ impl eframe::App for KMusicApp {
                     self.palette_focus_next = true;
                 }
             });
-
-        // 2b. Optional Spotify-style right drawer (hidden automatically when full Now Playing page is active)
-        if self.right_drawer_open && self.page != ActivePage::NowPlaying {
-            egui::SidePanel::right("kmusic_right_drawer")
-                .default_width(332.0)
-                .width_range(280.0..=440.0)
-                .resizable(true)
-                .frame(
-                    egui::Frame::none()
-                        .fill(SURFACE)
-                        .stroke(egui::Stroke::new(1.0_f32, theme::BORDER))
-                        .inner_margin(egui::Margin::symmetric(12.0, 12.0)),
-                )
-                .show(ctx, |ui| {
-                    views::render_right_drawer(
-                        ui,
-                        &snap,
-                        &self.ctrl.cmd_tx,
-                        &mut self.covers,
-                        &mut self.page,
-                        &mut self.now_playing_tab,
-                        &mut self.right_drawer_open,
-                        &mut self.queue_filter,
-                        &mut self.save_queue_open,
-                    );
-                });
-        }
 
         // 3. Central view
         egui::CentralPanel::default()
