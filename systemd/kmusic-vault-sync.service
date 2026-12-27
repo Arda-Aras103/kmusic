@@ -1,0 +1,10 @@
+[Unit]
+Description=KMusic Discovery Vault Sync (YouTube Music liked & disliked tracks)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/kmusic --sync-vault
+Nice=15
+IOSchedulingClass=idle
