@@ -35,18 +35,42 @@ Native Rust (`egui` / `eframe`) YouTube Music desktop client built for **Fedora 
   - **Plasma 6 Top-Panel Widget (`org.kde.plasma.kmusic`):** Compact Tokyo Night mini Now-Playing pill (`♪ Track — Artist` + `⏮ ⏯ ⏭ 👍 👎`).
   - **PipeWire Sink Awareness:** Auto-pauses when Bluetooth/headphones disconnect to laptop speakers and supports customizable **headphone → EasyEffects preset** rules in Settings.
 
-## Requirements (Fedora Linux)
+## Quick Start (Prebuilt Linux x86_64 Binary)
+
+Download the latest archive from [GitHub Releases](https://github.com/Arda-Aras103/kmusic/releases/latest), verify the checksum, and run:
 
 ```bash
-sudo dnf install rust cargo opus pulseaudio-libs-devel alsa-lib-devel \
-  wayland-devel libxkbcommon-devel mesa-libGL-devel ffmpeg yt-dlp
+tar -xzf kmusic-v0.1.0-linux-x86_64.tar.gz
+./kmusic
 ```
+
+Runtime dependencies (required for audio/playback):
+- **Fedora:** `sudo dnf install opus pulseaudio-libs ffmpeg yt-dlp`
+- **Ubuntu / Debian:** `sudo apt install libopus0 libpulse0 ffmpeg yt-dlp`
+- **Arch Linux:** `sudo pacman -S opus libpulse ffmpeg yt-dlp`
 
 Optional:
 - `songrec` or `uv` (for Shazam system-audio recognition)
 - `easyeffects` (for automatic headphone EQ preset sync)
 
-## Install & Uninstall
+## Build from Source & Full KDE Integration
+
+Install build dependencies:
+
+```bash
+# Fedora
+sudo dnf install rust cargo opus pulseaudio-libs-devel alsa-lib-devel \
+  wayland-devel libxkbcommon-devel mesa-libGL-devel ffmpeg yt-dlp
+
+# Ubuntu / Debian
+sudo apt install cargo libopus-dev libpulse-dev libasound2-dev \
+  libwayland-dev libxkbcommon-dev libgl-dev ffmpeg yt-dlp
+
+# Arch Linux
+sudo pacman -S rust opus libpulse alsa-lib wayland libxkbcommon mesa ffmpeg yt-dlp
+```
+
+Then run `./install.sh`:
 
 ```bash
 chmod +x install.sh uninstall.sh
