@@ -6,6 +6,7 @@ use crate::theme::{
     ACCENT, ACCENT_PURPLE, ACTIVE, BORDER, CARD, CYAN, GREEN, RED, SURFACE, TEXT, TEXT_DIM,
     TEXT_MUTED, YELLOW,
 };
+use crate::ui::icons::{thumb_down_button, thumb_up_button};
 use crate::ui::views::{render_card, render_track_row};
 use crate::ui::ActivePage;
 use crossbeam_channel::Sender;
@@ -785,6 +786,13 @@ pub fn render_vault(
                 .size(11.0)
                 .color(TEXT_DIM),
         );
+    } else if *tab == VaultTab::Listened {
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new("Unrated tracks you listened past 70%. Use thumbs up/down on any row to move it into Liked or Disliked.")
+                .size(11.0)
+                .color(TEXT_DIM),
+        );
     }
 
     ui.add_space(8.0);
@@ -893,33 +901,52 @@ pub fn render_vault(
                                 let (r, _) = ui.allocate_exact_size(thumb_sz, egui::Sense::hover());
                                 ui.painter().rect_filled(r, 4.0, SURFACE);
                             }
-                            let text_w = (ui.available_width() - 185.0).max(120.0);
-                            ui.allocate_ui_with_layout(
-                                Vec2::new(text_w, 36.0),
-                                egui::Layout::top_down(egui::Align::LEFT),
-                                |ui| {
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(&t.title)
-                                                .size(13.0)
-                                                .strong()
-                                                .color(TEXT),
-                                        )
-                                        .truncate(),
-                                    );
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(t.display_subtitle())
-                                                .size(11.0)
-                                                .color(TEXT_MUTED),
-                                        )
-                                        .truncate(),
-                                    );
-                                },
-                            );
+                            let is_unrated_tab = *tab == VaultTab::Listened;
+                            let reserve = if is_unrated_tab { 248.0 } else { 185.0 };
+                            let text_w = (ui.available_width() - reserve).max(120.0);
+                            let clicked_info = ui
+                                .allocate_ui_with_layout(
+                                    Vec2::new(text_w, 36.0),
+                                    egui::Layout::top_down(egui::Align::LEFT),
+                                    |ui| {
+                                        let a = ui
+                                            .add(
+                                                egui::Label::new(
+                                                    RichText::new(&t.title)
+                                                        .size(13.0)
+                                                        .strong()
+                                                        .color(TEXT),
+                                                )
+                                                .truncate()
+                                                .sense(egui::Sense::click()),
+                                            )
+                                            .on_hover_cursor(egui::CursorIcon::PointingHand);
+                                        let b = ui
+                                            .add(
+                                                egui::Label::new(
+                                                    RichText::new(t.display_subtitle())
+                                                        .size(11.0)
+                                                        .color(TEXT_MUTED),
+                                                )
+                                                .truncate()
+                                                .sense(egui::Sense::click()),
+                                            )
+                                            .on_hover_cursor(egui::CursorIcon::PointingHand);
+                                        a.clicked() || b.clicked()
+                                    },
+                                )
+                                .inner;
+                            if clicked_info {
+                                let _ = cmd_tx.send(AppCommand::PlayTrack {
+                                    track: t.clone(),
+                                    replace_queue: Some(tracks.clone()),
+                                    start_index: Some(i),
+                                });
+                            }
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
+                                    ui.spacing_mut().item_spacing.x = 4.0;
                                     if ui
                                         .small_button("Remove")
                                         .on_hover_text("Return track to discovery feed")
@@ -927,6 +954,22 @@ pub fn render_vault(
                                     {
                                         let _ = cmd_tx
                                             .send(AppCommand::VaultRemove(t.video_id.clone()));
+                                    }
+                                    if is_unrated_tab && !t.video_id.starts_with("local:") {
+                                        let disliked = snap.disliked_ids.contains(&t.video_id);
+                                        let liked =
+                                            snap.liked_ids.contains(&t.video_id) || t.is_liked;
+                                        if thumb_down_button(
+                                            ui,
+                                            disliked,
+                                            "Dislike & move to Disliked",
+                                        ) {
+                                            let _ =
+                                                cmd_tx.send(AppCommand::ToggleDislike(t.clone()));
+                                        }
+                                        if thumb_up_button(ui, liked, "Like & move to Liked") {
+                                            let _ = cmd_tx.send(AppCommand::ToggleLike(t.clone()));
+                                        }
                                     }
                                     if ui
                                         .add(

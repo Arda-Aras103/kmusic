@@ -169,12 +169,14 @@ pub fn render_sidebar(
         *page = ActivePage::Offline;
         let _ = cmd_tx.send(AppCommand::RefreshOfflineLibrary);
     }
-    let vault_lbl = if snap.config.discovery_mode {
-        "»  Discovery Vault •"
-    } else {
-        "»  Discovery Vault"
+    let unrated_count = snap.vault.listened.len();
+    let vault_lbl = match (unrated_count > 0, snap.config.discovery_mode) {
+        (true, true) => format!("»  Discovery Vault ({unrated_count}) •"),
+        (true, false) => format!("»  Discovery Vault ({unrated_count})"),
+        (false, true) => "»  Discovery Vault •".to_string(),
+        (false, false) => "»  Discovery Vault".to_string(),
     };
-    if nav_button(ui, vault_lbl, *page == ActivePage::Vault) {
+    if nav_button(ui, &vault_lbl, *page == ActivePage::Vault) {
         *page = ActivePage::Vault;
     }
     let eq_lbl = if snap.config.eq_enabled {
