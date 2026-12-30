@@ -1126,6 +1126,12 @@ impl Controller {
         self.egui_ctx.request_repaint();
     }
 
+    fn request_ui_repaint(&self) {
+        if self.state.read().map(|s| s.window_visible).unwrap_or(true) {
+            self.egui_ctx.request_repaint();
+        }
+    }
+
     fn sync_playback_outputs(&mut self, seeked_to: Option<f64>) {
         let (snap, auto_ee, ee_rules) = self
             .state
@@ -1184,7 +1190,7 @@ impl Controller {
             is_playing,
         });
 
-        self.egui_ctx.request_repaint();
+        self.request_ui_repaint();
     }
 
     fn tick_position(&mut self) {
@@ -1270,7 +1276,7 @@ impl Controller {
             self.persist_session_state();
         }
         if visible {
-            self.egui_ctx.request_repaint();
+            self.request_ui_repaint();
         }
     }
 
@@ -1398,7 +1404,9 @@ impl Controller {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                         }
                     }
-                    ctx.request_repaint();
+                    if next_vis {
+                        ctx.request_repaint();
+                    }
                 });
             }
             ExternalControl::LikeCurrent => {
@@ -1683,7 +1691,7 @@ impl Controller {
                                 s.playback.is_cached_playback = true;
                             }
                         }
-                        self.egui_ctx.request_repaint();
+                        self.request_ui_repaint();
                     }
                 } else {
                     let _ = std::fs::remove_file(part_path);
@@ -1705,7 +1713,7 @@ impl Controller {
                 } else {
                     return;
                 };
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
                 thread::spawn(move || {
@@ -1717,7 +1725,7 @@ impl Controller {
                 if let Ok(mut s) = self.state.write() {
                     s.library_loading = true;
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
                 thread::spawn(move || {
@@ -1732,7 +1740,7 @@ impl Controller {
                     s.playlist_loading = true;
                     s.error_toast = None;
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
                 thread::spawn(move || {
@@ -1744,7 +1752,7 @@ impl Controller {
                     s.playlist_loading = true;
                     s.error_toast = None;
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
                 thread::spawn(move || {
@@ -1757,7 +1765,7 @@ impl Controller {
                     s.active_artist = None;
                     s.error_toast = None;
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
                 thread::spawn(move || {
@@ -1771,7 +1779,7 @@ impl Controller {
                 if let Ok(mut s) = self.state.write() {
                     s.playlist_loading = true;
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
                 thread::spawn(move || {
@@ -1790,7 +1798,7 @@ impl Controller {
                     record_search_query(&mut s.config.search_history, &trimmed);
                     save_config(&s.config);
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
                 thread::spawn(move || {
@@ -1942,7 +1950,7 @@ impl Controller {
                     self.prefetch_upcoming_tracks();
                     self.sync_playback_outputs(None);
                 } else {
-                    self.egui_ctx.request_repaint();
+                    self.request_ui_repaint();
                 }
             }
             AppCommand::ClearQueue => {
@@ -1971,14 +1979,14 @@ impl Controller {
                         .retain(|q| q.to_lowercase() != lower);
                     save_config(&s.config);
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::ClearSearchHistory => {
                 if let Ok(mut s) = self.state.write() {
                     s.config.search_history.clear();
                     save_config(&s.config);
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::StartRadio(track) => {
                 let vid = track.video_id.clone();
@@ -2237,7 +2245,7 @@ impl Controller {
                     });
                     save_config(&s.config);
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::ToggleDiscoveryMode => {
                 if let Ok(mut s) = self.state.write() {
@@ -2252,7 +2260,7 @@ impl Controller {
                     });
                     save_config(&s.config);
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::ToggleLike(track) => {
                 if track.video_id.starts_with("local:") {
@@ -2263,7 +2271,7 @@ impl Controller {
                         s.error_toast =
                             Some("Connect your Zen account in Settings to like tracks.".into());
                     }
-                    self.egui_ctx.request_repaint();
+                    self.request_ui_repaint();
                     return;
                 }
                 let (next_liked, updated_current) = if let Ok(mut s) = self.state.write() {
@@ -2299,7 +2307,7 @@ impl Controller {
                 if updated_current {
                     self.sync_playback_outputs(None);
                 } else {
-                    self.egui_ctx.request_repaint();
+                    self.request_ui_repaint();
                 }
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
@@ -2322,7 +2330,7 @@ impl Controller {
                         s.error_toast =
                             Some("Connect your Zen account in Settings to rate tracks.".into());
                     }
-                    self.egui_ctx.request_repaint();
+                    self.request_ui_repaint();
                     return;
                 }
                 let (next_disliked, should_skip, updated_current) = if let Ok(mut s) = self.state.write() {
@@ -2362,7 +2370,7 @@ impl Controller {
                 if updated_current && !should_skip {
                     self.sync_playback_outputs(None);
                 } else {
-                    self.egui_ctx.request_repaint();
+                    self.request_ui_repaint();
                 }
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
@@ -2388,7 +2396,7 @@ impl Controller {
                     save_vault(&s.vault);
                     s.status_toast = Some("Removed from Discovery Vault".into());
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::VaultClearBucket(bucket) => {
                 if let Ok(mut s) = self.state.write() {
@@ -2401,7 +2409,7 @@ impl Controller {
                     save_vault(&s.vault);
                     s.status_toast = Some("Vault bucket cleared".into());
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::SyncVaultFromAccount => {
                 if !self.innertube.is_authenticated() {
@@ -2409,7 +2417,7 @@ impl Controller {
                         s.error_toast =
                             Some("Connect your Zen account in Settings to sync vault.".into());
                     }
-                    self.egui_ctx.request_repaint();
+                    self.request_ui_repaint();
                     return;
                 }
                 if let Ok(mut s) = self.state.write() {
@@ -2420,7 +2428,7 @@ impl Controller {
                     s.status_toast =
                         Some("Syncing YouTube Music likes & history to Discovery Vault...".into());
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
                 thread::Builder::new()
@@ -2446,7 +2454,7 @@ impl Controller {
                         s.error_toast =
                             Some("Connect your Zen account in Settings to create playlists.".into());
                     }
-                    self.egui_ctx.request_repaint();
+                    self.request_ui_repaint();
                     return;
                 }
                 let client = self.innertube.clone();
@@ -2472,7 +2480,7 @@ impl Controller {
                     if let Ok(mut s) = self.state.write() {
                         s.error_toast = Some("Connect your Zen account in Settings to add tracks.".into());
                     }
-                    self.egui_ctx.request_repaint();
+                    self.request_ui_repaint();
                     return;
                 }
                 let client = self.innertube.clone();
@@ -2498,7 +2506,7 @@ impl Controller {
                         s.error_toast =
                             Some("Connect your Zen account in Settings to edit playlists.".into());
                     }
-                    self.egui_ctx.request_repaint();
+                    self.request_ui_repaint();
                     return;
                 }
                 let client = self.innertube.clone();
@@ -2525,7 +2533,7 @@ impl Controller {
                             "Connect your Zen account in Settings to save playlists.".into(),
                         );
                     }
-                    self.egui_ctx.request_repaint();
+                    self.request_ui_repaint();
                     return;
                 }
                 let video_ids: Vec<String> = self
@@ -2545,7 +2553,7 @@ impl Controller {
                     if let Ok(mut s) = self.state.write() {
                         s.error_toast = Some("Queue has no online tracks to save.".into());
                     }
-                    self.egui_ctx.request_repaint();
+                    self.request_ui_repaint();
                     return;
                 }
                 let count = video_ids.len();
@@ -2554,7 +2562,7 @@ impl Controller {
                         "Saving {count} track(s) as playlist \"{trimmed}\"..."
                     ));
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
                 thread::spawn(move || {
@@ -2586,7 +2594,7 @@ impl Controller {
                         track.title
                     ));
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
 
                 let cached_path = self.audio_cache.get_cached_path(&vid);
                 let resolver = self.resolver.clone();
@@ -2637,7 +2645,7 @@ impl Controller {
                     if s.bulk_download_progress.is_some() {
                         s.error_toast =
                             Some("A batch download is already in progress.".into());
-                        self.egui_ctx.request_repaint();
+                        self.request_ui_repaint();
                         return;
                     }
                     s.bulk_download_progress = Some((0, total, title.clone()));
@@ -2646,7 +2654,7 @@ impl Controller {
                         format.short_label()
                     ));
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
 
                 let audio_cache = self.audio_cache.clone();
                 let resolver = self.resolver.clone();
@@ -2728,7 +2736,7 @@ impl Controller {
                     s.cached_tracks = Arc::new(cached);
                     s.downloaded_files = Arc::new(downloaded);
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::PlayLocalFile(item) => {
                 let track = item.to_local_track();
@@ -2752,7 +2760,7 @@ impl Controller {
                         }
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::RemoveCachedTrack(video_id) => {
                 self.audio_cache.remove_track(&video_id);
@@ -2764,7 +2772,7 @@ impl Controller {
                     s.cached_tracks = Arc::new(cached);
                     s.status_toast = Some("Track removed from cache".into());
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::SetEq {
                 enabled,
@@ -2778,7 +2786,7 @@ impl Controller {
                     s.config.eq_bands_db = bands_db;
                     save_config(&s.config);
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::ApplyEasyEffectsPreset(name) => {
                 match apply_easyeffects_preset(&name) {
@@ -2795,7 +2803,7 @@ impl Controller {
                         }
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::StartShazam => {
                 let already = self
@@ -2822,7 +2830,7 @@ impl Controller {
                         s.status_toast = Some("Listening to system audio (~6s)...".into());
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
                 if bail_unavail {
                     return;
                 }
@@ -2839,7 +2847,7 @@ impl Controller {
                 if let Ok(mut s) = self.state.write() {
                     s.shazam_result = None;
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::LoadLyrics(video_id) => {
                 self.spawn_lyrics_fetch(video_id, false);
@@ -2879,7 +2887,7 @@ impl Controller {
                 } else {
                     self.handle_command(AppCommand::LoadHome);
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::SelectAccount(page_id) => {
                 self.innertube.set_page_id(page_id.clone());
@@ -2896,7 +2904,7 @@ impl Controller {
                 }
                 self.handle_command(AppCommand::LoadHome);
                 self.handle_command(AppCommand::LoadLibrary);
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::ClearAudioCache => {
                 self.audio_cache.clear();
@@ -2907,7 +2915,7 @@ impl Controller {
                     s.cached_tracks = Arc::new(Vec::new());
                     s.status_toast = Some("Local audio cache cleared.".into());
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::UpdateConfig(new_cfg) => {
                 let max_bytes = new_cfg.audio_cache_max_mb * 1024 * 1024;
@@ -2948,7 +2956,7 @@ impl Controller {
                 if let Ok(mut s) = self.state.write() {
                     s.status_toast = Some(msg);
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             AppCommand::Quit => {}
         }
@@ -2974,7 +2982,7 @@ impl Controller {
         } else {
             return;
         };
-        self.egui_ctx.request_repaint();
+        self.request_ui_repaint();
         let client = self.innertube.clone();
         let tx = self.worker_tx.clone();
         thread::spawn(move || {
@@ -2988,7 +2996,7 @@ impl Controller {
             s.home_loading = true;
             s.library_loading = true;
         }
-        self.egui_ctx.request_repaint();
+        self.request_ui_repaint();
         let client = self.innertube.clone();
         let tx = self.worker_tx.clone();
         thread::spawn(move || {
@@ -3286,7 +3294,7 @@ impl Controller {
                     s.status_toast = Some("Loading similar tracks (Radio)...".into());
                 }
                 self.spawn_radio_fetch(seed_vid);
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             NextStep::Stop => {
                 self.audio.stop();
@@ -3323,7 +3331,7 @@ impl Controller {
                 if needs_initial_vault_sync {
                     self.handle_command(AppCommand::SyncVaultFromAccount);
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::AudioCached {
                 video_id,
@@ -3344,7 +3352,7 @@ impl Controller {
                         s.playback.is_cached_playback = true;
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::Home(r) => {
                 let mut top_prefetch = Vec::new();
@@ -3380,7 +3388,7 @@ impl Controller {
                 for vid in top_prefetch {
                     self.resolver.prefetch_async(vid, cf.clone());
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::Library(r) => {
                 if let Ok(mut s) = self.state.write() {
@@ -3390,7 +3398,7 @@ impl Controller {
                         Err(e) => s.error_toast = Some(e),
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::Playlist(r) => {
                 let mut top_prefetch = Vec::new();
@@ -3446,7 +3454,7 @@ impl Controller {
                 for vid in top_prefetch {
                     self.resolver.prefetch_async(vid, cf.clone());
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::Artist(r) => {
                 if let Ok(mut s) = self.state.write() {
@@ -3456,7 +3464,7 @@ impl Controller {
                         Err(e) => s.error_toast = Some(e),
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::PlaylistMore { browse_id, res } => {
                 if let Ok(mut s) = self.state.write() {
@@ -3480,7 +3488,7 @@ impl Controller {
                         Err(e) => s.error_toast = Some(e),
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::Search(r) => {
                 if let Ok(mut s) = self.state.write() {
@@ -3490,7 +3498,7 @@ impl Controller {
                         Err(e) => s.error_toast = Some(e),
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::StreamResolved {
                 req_id,
@@ -3673,7 +3681,7 @@ impl Controller {
                         }
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::LikeResult {
                 video_id,
@@ -3702,7 +3710,7 @@ impl Controller {
                         }
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::DislikeResult {
                 video_id,
@@ -3731,7 +3739,7 @@ impl Controller {
                         }
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::PlaylistCreated { title, res } => {
                 match res {
@@ -3747,7 +3755,7 @@ impl Controller {
                         }
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::AddedToPlaylist {
                 playlist_title,
@@ -3764,7 +3772,7 @@ impl Controller {
                         Err(e) => s.error_toast = Some(format!("Failed to add to playlist: {e}")),
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::RemovedFromPlaylist {
                 playlist_id,
@@ -3795,7 +3803,7 @@ impl Controller {
                         }
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::QueueSavedAsPlaylist { title, count, res } => {
                 match res {
@@ -3812,7 +3820,7 @@ impl Controller {
                         }
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::TrackDownloaded { video_id, res } => {
                 let downloaded = list_downloaded_files();
@@ -3833,7 +3841,7 @@ impl Controller {
                         Err(e) => s.error_toast = Some(e),
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::BulkDownloadProgress {
                 done,
@@ -3858,7 +3866,7 @@ impl Controller {
                             Some(format!("Downloading \"{label}\" ({done}/{total})..."));
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::ShazamFinished(res) => {
                 let notify_desktop = self.shazam_notify_desktop;
@@ -3905,7 +3913,7 @@ impl Controller {
                         filter: SearchFilter::Songs,
                     });
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
             WorkerResult::VaultSynced(res) => {
                 if let Ok(mut s) = self.state.write() {
@@ -3939,7 +3947,7 @@ impl Controller {
                         Err(e) => s.error_toast = Some(format!("Vault sync failed: {e}")),
                     }
                 }
-                self.egui_ctx.request_repaint();
+                self.request_ui_repaint();
             }
         }
     }

@@ -238,6 +238,11 @@ fn launch_gui(initial_uri: Option<String>) -> eframe::Result<()> {
             .with_inner_size([1160.0, 740.0])
             .with_min_inner_size([860.0, 560.0])
             .with_icon(icon),
+        // Avoid Wayland + NVIDIA EGL swap-interval(1) deadlock when minimized or on another
+        // virtual desktop, where KWin withholds wl_surface.frame callbacks and eglSwapBuffers
+        // blocks the main event loop (triggering KWin "not responding" dialogs).
+        // egui/eframe is reactive, so vsync=false does not busy-spin.
+        vsync: false,
         ..Default::default()
     };
 
