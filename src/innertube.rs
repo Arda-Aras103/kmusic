@@ -12,6 +12,30 @@ use std::time::Duration;
 const USER_AGENT: &str =
     "Mozilla/5.0 (X11; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0";
 const CLIENT_VERSION: &str = "1.20260401.01.00";
+const POST_JSON_RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(2)];
+
+fn is_transient_transport_error(err: &reqwest::Error) -> bool {
+    err.is_timeout() || err.is_connect() || err.is_body() || err.is_decode() || err.is_request()
+}
+
+fn retry_transient<T, F>(delays: &[Duration], mut op: F) -> Result<T, String>
+where
+    F: FnMut() -> Result<T, (String, bool)>,
+{
+    let mut attempt = 0;
+    loop {
+        match op() {
+            Ok(val) => return Ok(val),
+            Err((msg, retryable)) => {
+                if !retryable || attempt >= delays.len() {
+                    return Err(msg);
+                }
+                std::thread::sleep(delays[attempt]);
+                attempt += 1;
+            }
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct InnerTubeClient {
@@ -32,7 +56,8 @@ impl InnerTubeClient {
     ) -> Self {
         let http = Client::builder()
             .user_agent(USER_AGENT)
-            .timeout(Duration::from_secs(20))
+            .connect_timeout(Duration::from_secs(15))
+            .timeout(Duration::from_secs(45))
             .build()
             .expect("failed to build reqwest client");
         Self {
@@ -93,54 +118,65 @@ impl InnerTubeClient {
         }
 
         let url = format!("{YTM_ORIGIN}/youtubei/v1/{endpoint}?prettyPrint=false");
-        let mut req = self
-            .http
-            .post(&url)
-            .header("Origin", YTM_ORIGIN)
-            .header("Referer", format!("{YTM_ORIGIN}/"))
-            .header("X-Origin", YTM_ORIGIN)
-            .header("X-Goog-AuthUser", "0")
-            .header("X-Youtube-Client-Name", "67")
-            .header("X-Youtube-Client-Version", CLIENT_VERSION)
-            .header("Accept-Language", format!("{hl}-{gl},{hl};q=0.9,en;q=0.8"));
+        let accept_lang = format!("{hl}-{gl},{hl};q=0.9,en;q=0.8");
 
-        if let Ok(auth) = self.auth.lock() {
-            if !auth.cookie_header.is_empty() {
-                req = req.header("Cookie", &auth.cookie_header);
-            }
-            if let Some(sapisidhash) = auth.sapisidhash_header() {
-                req = req.header("Authorization", sapisidhash);
-            }
-        }
+        let text = retry_transient(&POST_JSON_RETRY_DELAYS, || {
+            let mut req = self
+                .http
+                .post(&url)
+                .header("Origin", YTM_ORIGIN)
+                .header("Referer", format!("{YTM_ORIGIN}/"))
+                .header("X-Origin", YTM_ORIGIN)
+                .header("X-Goog-AuthUser", "0")
+                .header("X-Youtube-Client-Name", "67")
+                .header("X-Youtube-Client-Version", CLIENT_VERSION)
+                .header("Accept-Language", &accept_lang);
 
-        if let Ok(pid) = self.page_id.lock() {
-            if let Some(ref p) = *pid {
-                if !p.is_empty() {
-                    req = req.header("X-Goog-PageId", p);
+            if let Ok(auth) = self.auth.lock() {
+                if !auth.cookie_header.is_empty() {
+                    req = req.header("Cookie", &auth.cookie_header);
+                }
+                if let Some(sapisidhash) = auth.sapisidhash_header() {
+                    req = req.header("Authorization", sapisidhash);
                 }
             }
-        }
 
-        if let Ok(vid) = self.visitor_id.lock() {
-            if let Some(ref v) = *vid {
-                req = req.header("X-Goog-Visitor-Id", v);
+            if let Ok(pid) = self.page_id.lock() {
+                if let Some(ref p) = *pid {
+                    if !p.is_empty() {
+                        req = req.header("X-Goog-PageId", p);
+                    }
+                }
             }
-        }
 
-        let resp = req
-            .json(&body)
-            .send()
-            .map_err(|e| format!("Network error ({endpoint}): {e}"))?;
+            if let Ok(vid) = self.visitor_id.lock() {
+                if let Some(ref v) = *vid {
+                    req = req.header("X-Goog-Visitor-Id", v);
+                }
+            }
 
-        let status = resp.status();
-        let text = resp
-            .text()
-            .map_err(|e| format!("Failed to read response ({endpoint}): {e}"))?;
+            let resp = req.json(&body).send().map_err(|e| {
+                (
+                    format!("Network error ({endpoint}): {e}"),
+                    is_transient_transport_error(&e),
+                )
+            })?;
 
-        if !status.is_success() {
-            let preview: String = text.chars().take(180).collect();
-            return Err(format!("HTTP {status} ({endpoint}): {preview}"));
-        }
+            let status = resp.status();
+            let text = resp.text().map_err(|e| {
+                (
+                    format!("Failed to read response ({endpoint}): {e}"),
+                    is_transient_transport_error(&e),
+                )
+            })?;
+
+            if !status.is_success() {
+                let preview: String = text.chars().take(180).collect();
+                return Err((format!("HTTP {status} ({endpoint}): {preview}"), false));
+            }
+
+            Ok(text)
+        })?;
 
         let val: Value = serde_json::from_str(&text)
             .map_err(|e| format!("JSON parse error ({endpoint}): {e}"))?;
@@ -1783,5 +1819,45 @@ mod tests {
         let track = parse_responsive_track(&fixture).expect("should parse track");
         assert!(!track.is_liked);
         assert!(track.is_disliked);
+    }
+
+    #[test]
+    fn test_retry_transient_succeeds_after_transient_failures() {
+        let delays = [Duration::ZERO, Duration::ZERO];
+        let mut attempts = 0;
+        let res = retry_transient(&delays, || {
+            attempts += 1;
+            if attempts < 3 {
+                Err((format!("transient error {attempts}"), true))
+            } else {
+                Ok("ok")
+            }
+        });
+        assert_eq!(res, Ok("ok"));
+        assert_eq!(attempts, 3);
+    }
+
+    #[test]
+    fn test_retry_transient_exhausts_retries() {
+        let delays = [Duration::ZERO, Duration::ZERO];
+        let mut attempts = 0;
+        let res: Result<(), String> = retry_transient(&delays, || {
+            attempts += 1;
+            Err((format!("transient error {attempts}"), true))
+        });
+        assert_eq!(res, Err("transient error 3".to_string()));
+        assert_eq!(attempts, 3);
+    }
+
+    #[test]
+    fn test_retry_transient_does_not_retry_non_retryable_errors() {
+        let delays = [Duration::ZERO, Duration::ZERO];
+        let mut attempts = 0;
+        let res: Result<(), String> = retry_transient(&delays, || {
+            attempts += 1;
+            Err(("HTTP 401 (browse): Unauthorized".to_string(), false))
+        });
+        assert_eq!(res, Err("HTTP 401 (browse): Unauthorized".to_string()));
+        assert_eq!(attempts, 1);
     }
 }
