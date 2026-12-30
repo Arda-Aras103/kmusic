@@ -1984,4 +1984,60 @@ mod tests {
         }
         assert!((g - 1.0).abs() < 1e-6);
     }
+
+    #[test]
+    fn test_native_symphonia_libopus_decodes_ogg_opus_fixture() {
+        let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/sine-1s.ogg");
+        let file = std::fs::File::open(&fixture).expect("synthetic Ogg-Opus fixture should exist");
+        let olib = OpusLib::load().expect("libopus.so.0 should be available");
+
+        let mut hint = Hint::new();
+        hint.with_extension("ogg");
+        let mss = MediaSourceStream::new(Box::new(file), MediaSourceStreamOptions::default());
+        let probed = symphonia::default::get_probe()
+            .format(
+                &hint,
+                mss,
+                &FormatOptions::default(),
+                &MetadataOptions::default(),
+            )
+            .expect("symphonia should probe synthetic Ogg-Opus fixture");
+
+        let mut format = probed.format;
+        let track = format
+            .tracks()
+            .iter()
+            .find(|t| t.codec_params.codec == CODEC_TYPE_OPUS)
+            .cloned()
+            .expect("Opus track should be detected");
+
+        let mut dec = olib
+            .create_decoder(SAMPLE_RATE as i32, 2)
+            .expect("Opus decoder should initialize");
+        let mut pcm = vec![0.0_f32; OPUS_MAX_FRAME_SAMPLES * 2];
+        let mut total_frames = 0usize;
+        let mut peak = 0.0_f32;
+
+        while let Ok(pkt) = format.next_packet() {
+            if pkt.track_id() != track.id || pkt.data.is_empty() {
+                continue;
+            }
+            let n = dec
+                .decode_f32(&pkt.data, &mut pcm)
+                .expect("Opus packet should decode cleanly");
+            total_frames += n;
+            for &s in &pcm[..n * 2] {
+                assert!(s.is_finite());
+                peak = peak.max(s.abs());
+            }
+        }
+
+        // 1 second at 48kHz stereo should yield ~48,000 frames with non-silent 440Hz tone
+        assert!(
+            total_frames >= 40_000,
+            "expected >=40k decoded frames, got {total_frames}"
+        );
+        assert!(peak > 0.05, "expected audible sine wave peak, got {peak}");
+    }
 }

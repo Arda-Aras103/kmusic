@@ -1,6 +1,6 @@
 [package]
 name = "kmusic"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Lightweight native Rust YouTube Music desktop client for KDE Plasma (Tokyo Night, MPRIS2, System Tray)"
 authors = ["Arda Aras"]

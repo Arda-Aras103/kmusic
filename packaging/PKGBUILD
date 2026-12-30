@@ -1,0 +1,25 @@
+# Maintainer: Arda Aras Cavdur <cavduraras103@gmail.com>
+pkgname=kmusic-bin
+pkgver=0.1.1
+pkgrel=1
+pkgdesc="Lightweight native Rust YouTube Music desktop client for Linux / KDE Plasma 6"
+arch=('x86_64')
+url="https://github.com/Arda-Aras103/kmusic"
+license=('MIT')
+provides=('kmusic')
+conflicts=('kmusic')
+depends=('opus' 'libpulse' 'libxkbcommon' 'wayland' 'mesa')
+optdepends=(
+  'ffmpeg: optional fallback for non-Opus streams'
+  'yt-dlp: optional fallback for HTTP 403 stream recovery'
+  'easyeffects: automatic headphone EQ preset switching'
+)
+source=("${url}/releases/download/v${pkgver}/kmusic-v${pkgver}-linux-x86_64.tar.gz")
+sha256sums=('bc1fc180d9e55f8b83b26d578d8f576f08c9563a94454d4fb734ce139a59cbe1')
+
+package() {
+  install -Dm755 "${srcdir}/kmusic" "${pkgdir}/usr/bin/kmusic"
+  if [[ -f "${srcdir}/LICENSE" ]]; then
+    install -Dm644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  fi
+}

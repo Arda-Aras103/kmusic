@@ -10,7 +10,7 @@ Native Rust (`egui` / `eframe`) YouTube Music desktop client built for **Fedora 
 
 Most YouTube Music desktop clients embed Chromium/Electron (~450–650 MiB RAM and 100+ MB installers). KMusic renders natively with `egui` and decodes Opus streams in-process directly to PipeWire:
 
-| Metric | KMusic (`v0.1.0`, lean release) | Typical Electron / Browser Tab |
+| Metric | KMusic (`v0.1.1`, lean release) | Typical Electron / Browser Tab |
 | --- | --- | --- |
 | Live Memory (`PSS` / Private Heap) | **~91 MiB** (`~58 MiB` `Pss_Anon`) | ~450–650 MiB |
 | Stripped Linux x86_64 Binary | **12.5 MiB** | ~100–390 MiB |
@@ -54,7 +54,7 @@ Most YouTube Music desktop clients embed Chromium/Electron (~450–650 MiB RAM a
 Download the latest archive from [GitHub Releases](https://github.com/Arda-Aras103/kmusic/releases/latest), verify the checksum, and run:
 
 ```bash
-tar -xzf kmusic-v0.1.0-linux-x86_64.tar.gz
+tar -xzf kmusic-v0.1.1-linux-x86_64.tar.gz
 ./kmusic
 ```
 
