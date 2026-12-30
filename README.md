@@ -20,6 +20,18 @@ Most YouTube Music desktop clients embed Chromium/Electron (~450–650 MiB RAM a
 
 <sub>Measured on Fedora Linux (KDE Plasma 6, Wayland) via `/proc/<pid>/smaps_rollup` with Home feed, queue, and album art loaded, and `hyperfine --warmup 3 --runs 20`.</sub>
 
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Native egui / eframe UI<br/>(Tokyo Night + Wayland)"] --> API["InnerTube API Client<br/>(cookies.sqlite SAPISIDHASH)"]
+    UI --> RES["StreamResolver<br/>(VISIONOS /player + yt-dlp EJS fallback)"]
+    RES --> DEC["In-Process Audio Engine<br/>(ResumableHttpReader -> symphonia + libopus)"]
+    DEC --> PW["PipeWire / PulseAudio Sink<br/>(10-band EQ + EasyEffects rules)"]
+    UI <--> DBUS["MPRIS2 + dev.ardaaras.Vesper D-Bus<br/>(KDE Plasma 6 Widget & Global Shortcuts)"]
+    UI --> VAULT["Discovery Vault<br/>(~/.config/vesper/vault.json + systemd timer)"]
+```
+
 ## Screenshots
 
 ![Vesper Home and Now Playing Drawer](assets/vesper-home.jpg)
