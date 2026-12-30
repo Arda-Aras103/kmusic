@@ -42,6 +42,7 @@ pub fn compute_loudness_gain(loudness_db: Option<f32>, enabled: bool) -> f32 {
 pub struct StreamResolver {
     http: Client,
     yt_dlp_bin: PathBuf,
+    js_runtime: Option<String>,
     cache: Arc<Mutex<HashMap<String, ResolvedStream>>>,
     in_flight: Arc<Mutex<HashSet<String>>>,
     visitor_data: Arc<Mutex<Option<(String, Instant)>>>,
@@ -58,6 +59,7 @@ impl StreamResolver {
         Self {
             http,
             yt_dlp_bin: find_yt_dlp(),
+            js_runtime: find_js_runtime(),
             cache: Arc::new(Mutex::new(HashMap::new())),
             in_flight: Arc::new(Mutex::new(HashSet::new())),
             visitor_data: Arc::new(Mutex::new(None)),
@@ -432,6 +434,9 @@ impl StreamResolver {
             "--print",
             "%(url)s",
         ]);
+        if let Some(ref rt) = self.js_runtime {
+            cmd.arg("--js-runtimes").arg(rt);
+        }
         if let Some(cf) = cookies_file {
             cmd.arg("--cookies").arg(cf);
         }
@@ -518,6 +523,55 @@ fn find_yt_dlp() -> PathBuf {
         }
     }
     PathBuf::from("yt-dlp")
+}
+
+/// Detect an installed JS runtime for yt-dlp's YouTube EJS solver (yt-dlp >= 2026
+/// only enables `deno` by default and requires `--js-runtimes <name>:<path>` for node/bun/quickjs).
+fn find_js_runtime() -> Option<String> {
+    let home = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()));
+    let specs: &[(&str, &[PathBuf])] = &[
+        (
+            "deno",
+            &[
+                home.join(".deno/bin/deno"),
+                home.join(".local/bin/deno"),
+                PathBuf::from("/usr/bin/deno"),
+                PathBuf::from("/usr/local/bin/deno"),
+            ],
+        ),
+        (
+            "node",
+            &[
+                PathBuf::from("/usr/bin/node"),
+                PathBuf::from("/usr/local/bin/node"),
+                home.join(".local/bin/node"),
+            ],
+        ),
+        (
+            "bun",
+            &[
+                home.join(".bun/bin/bun"),
+                home.join(".local/bin/bun"),
+                PathBuf::from("/usr/bin/bun"),
+            ],
+        ),
+        (
+            "quickjs",
+            &[
+                PathBuf::from("/usr/bin/qjs"),
+                PathBuf::from("/usr/local/bin/qjs"),
+                home.join(".local/bin/qjs"),
+            ],
+        ),
+    ];
+    for (name, paths) in specs {
+        for p in *paths {
+            if p.is_file() {
+                return Some(format!("{name}:{}", p.display()));
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]
