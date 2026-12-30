@@ -362,7 +362,7 @@ impl PulseSimpleLib {
     }
 
     fn open_playback(&self) -> Result<PulseStream<'_>, String> {
-        let app_name = CString::new("KMusic").unwrap();
+        let app_name = CString::new("Vesper").unwrap();
         let stream_name = CString::new("YouTube Music").unwrap();
         let ss = PaSampleSpec {
             format: 5, // PA_SAMPLE_FLOAT32LE
@@ -758,7 +758,7 @@ impl AudioEngine {
         let event_tx = self.event_tx.clone();
 
         thread::Builder::new()
-            .name(format!("kmusic-audio-{gen}"))
+            .name(format!("vesper-audio-{gen}"))
             .spawn(move || {
                 run_playback_worker(
                     gen,

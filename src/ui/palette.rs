@@ -66,7 +66,7 @@ pub fn render_quick_palette(
 
     // Subtle dark backdrop; clicking outside closes the palette
     let screen = ctx.screen_rect();
-    egui::Area::new(egui::Id::new("kmusic_palette_backdrop"))
+    egui::Area::new(egui::Id::new("vesper_palette_backdrop"))
         .order(egui::Order::Foreground)
         .fixed_pos(screen.min)
         .show(ctx, |ui| {
@@ -84,7 +84,7 @@ pub fn render_quick_palette(
         screen.top() + (screen.height() * 0.14).clamp(48.0, 120.0),
     );
 
-    egui::Area::new(egui::Id::new("kmusic_palette_modal"))
+    egui::Area::new(egui::Id::new("vesper_palette_modal"))
         .order(egui::Order::Tooltip)
         .fixed_pos(modal_pos)
         .show(ctx, |ui| {

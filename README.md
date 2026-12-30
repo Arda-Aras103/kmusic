@@ -1,16 +1,16 @@
-# KMusic
+# Vesper
 
-[![CI](https://github.com/Arda-Aras103/kmusic/actions/workflows/ci.yml/badge.svg)](https://github.com/Arda-Aras103/kmusic/actions/workflows/ci.yml)
+[![CI](https://github.com/Arda-Aras103/vesper/actions/workflows/ci.yml/badge.svg)](https://github.com/Arda-Aras103/vesper/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/Arda-Aras103/kmusic)](https://github.com/Arda-Aras103/kmusic/releases)
+[![Release](https://img.shields.io/github/v/release/Arda-Aras103/vesper)](https://github.com/Arda-Aras103/vesper/releases)
 
 Native Rust (`egui` / `eframe`) YouTube Music desktop client built for **Fedora Linux + KDE Plasma 6 (Wayland)** with Tokyo Night theming, in-process audio decoding, synced lyrics, MPRIS2, global KDE shortcuts, PipeWire sink awareness, and a Plasma 6 top-panel widget.
 
-## Why KMusic
+## Why Vesper
 
-Most YouTube Music desktop clients embed Chromium/Electron (~450–650 MiB RAM and 100+ MB installers). KMusic renders natively with `egui` and decodes Opus streams in-process directly to PipeWire:
+Most YouTube Music desktop clients embed Chromium/Electron (~450–650 MiB RAM and 100+ MB installers). Vesper renders natively with `egui` and decodes Opus streams in-process directly to PipeWire:
 
-| Metric | KMusic (`v0.1.1`, lean release) | Typical Electron / Browser Tab |
+| Metric | Vesper (`v0.1.1`, lean release) | Typical Electron / Browser Tab |
 | --- | --- | --- |
 | Live Memory (`PSS` / Private Heap) | **~91 MiB** (`~58 MiB` `Pss_Anon`) | ~450–650 MiB |
 | Stripped Linux x86_64 Binary | **12.5 MiB** | ~100–390 MiB |
@@ -22,9 +22,9 @@ Most YouTube Music desktop clients embed Chromium/Electron (~450–650 MiB RAM a
 
 ## Screenshots
 
-![KMusic Home and Now Playing Drawer](assets/kmusic-home.jpg)
+![Vesper Home and Now Playing Drawer](assets/vesper-home.jpg)
 
-**KDE Plasma 6 Top-Panel Widget (`org.kde.plasma.kmusic`):**
+**KDE Plasma 6 Top-Panel Widget (`org.kde.plasma.vesper`):**
 
 ![KDE Plasma 6 Top-Panel Widget](assets/plasma-widget.png)
 
@@ -40,22 +40,22 @@ Most YouTube Music desktop clients embed Chromium/Electron (~450–650 MiB RAM a
 - **Full YouTube Music Account & Playlist Sync:**
   - Safely reads Zen Browser / Firefox `cookies.sqlite` via a read-only temp snapshot (with Brand Account `X-Goog-PageId` auto-detection) using `SAPISIDHASH`.
   - Liked Songs, Library Playlists, History, cleaned Home feed (with stale-while-revalidate instant startup), Artist pages, Search with filters & history, Radio/Autoplay, Thumbs Up/Down.
-  - Create playlists, add/remove tracks (`ACTION_REMOVE_VIDEO`), **Save Queue as Playlist**, and opt-in **Offline Export** (`--features offline-export`: single track or playlist/album in OPUS, MP3, or M4A to `~/Music/KMusic/`).
-- **Discovery Vault & Daily Sync:** Tracks liked, disliked, and ≥70%-listened songs in `~/.config/kmusic/vault.json` with *Fresh Discovery Mode* (hides already-seen tracks from Home & Radio), manual account sync, and a daily `systemd --user` timer (`kmusic-vault-sync.timer`).
+  - Create playlists, add/remove tracks (`ACTION_REMOVE_VIDEO`), **Save Queue as Playlist**, and opt-in **Offline Export** (`--features offline-export`: single track or playlist/album in OPUS, MP3, or M4A to `~/Music/Vesper/`).
+- **Discovery Vault & Daily Sync:** Tracks liked, disliked, and ≥70%-listened songs in `~/.config/vesper/vault.json` with *Fresh Discovery Mode* (hides already-seen tracks from Home & Radio), manual account sync, and a daily `systemd --user` timer (`vesper-vault-sync.timer`).
 - **Opt-In Shazam Recognition (`--features shazam`):** One-click PipeWire system-audio recognition via `songrec` or `uv` + `shazamio`, usable from the UI or globally via `Meta+Alt+S` with KDE notifications.
 - **Deep KDE Plasma 6 / Fedora Integration:**
-  - **Full MPRIS2 (`org.mpris.MediaPlayer2.kmusic`):** Play/Pause, Next/Previous, Seek, Volume, writable `Shuffle` & `LoopStatus`, high-res local `file://` (544×544) cover art for KDE lock screen & widgets, and `OpenUri`.
-  - **Global Shortcuts & D-Bus CLI (`dev.ardaaras.KMusic`):** `Meta+Shift+M` (show/hide), `Meta+Alt+L` (like + OSD), `Meta+Alt+D` (dislike + vault & skip + OSD), `Meta+Alt+S` (Shazam), plus `kmusic://` URI handler and kernel `flock` single-instance guard.
-  - **Plasma 6 Top-Panel Widget (`org.kde.plasma.kmusic`):** Compact Tokyo Night mini Now-Playing pill (`♪ Track — Artist` + `⏮ ⏯ ⏭ 👍 👎`).
+  - **Full MPRIS2 (`org.mpris.MediaPlayer2.vesper`):** Play/Pause, Next/Previous, Seek, Volume, writable `Shuffle` & `LoopStatus`, high-res local `file://` (544×544) cover art for KDE lock screen & widgets, and `OpenUri`.
+  - **Global Shortcuts & D-Bus CLI (`dev.ardaaras.Vesper`):** `Meta+Shift+M` (show/hide), `Meta+Alt+L` (like + OSD), `Meta+Alt+D` (dislike + vault & skip + OSD), `Meta+Alt+S` (Shazam), plus `vesper://` URI handler and kernel `flock` single-instance guard.
+  - **Plasma 6 Top-Panel Widget (`org.kde.plasma.vesper`):** Compact Tokyo Night mini Now-Playing pill (`♪ Track — Artist` + `⏮ ⏯ ⏭ 👍 👎`).
   - **PipeWire Sink Awareness:** Auto-pauses when Bluetooth/headphones disconnect to laptop speakers and supports customizable **headphone → EasyEffects preset** rules in Settings.
 
 ## Quick Start (Prebuilt Linux x86_64 Binary)
 
-Download the latest archive from [GitHub Releases](https://github.com/Arda-Aras103/kmusic/releases/latest), verify the checksum, and run:
+Download the latest archive from [GitHub Releases](https://github.com/Arda-Aras103/vesper/releases/latest), verify the checksum, and run:
 
 ```bash
-tar -xzf kmusic-v0.1.1-linux-x86_64.tar.gz
-./kmusic
+tar -xzf vesper-v0.1.1-linux-x86_64.tar.gz
+./vesper
 ```
 
 Runtime dependencies (required for native in-process Opus/PipeWire playback):
@@ -90,16 +90,16 @@ Optional Cargo features (default `cargo build --release` builds the lean core pl
 - `--features offline-export`: enables offline track/playlist export (`symphonia/mp3`, `symphonia/flac`)
 - `--features full`: enables both `shazam` and `offline-export`
 
-Then run `./install.sh` (set `KMUSIC_FEATURES=""` for a lean install; defaults to `full`):
+Then run `./install.sh` (set `VESPER_FEATURES=""` for a lean install; defaults to `full`):
 
 ```bash
 chmod +x install.sh uninstall.sh
 ./install.sh
 ```
 
-`install.sh` builds the optimized release binary, installs `~/.local/bin/kmusic`, registers the desktop entry, `kmusic://` handler, 4 KDE Plasma global shortcuts, the Plasma 6 panel widget, and the daily `kmusic-vault-sync.timer`. If an older KMusic instance is running, it cleanly restarts it into the new binary (pass `--no-restart` to skip).
+`install.sh` builds the optimized release binary, installs `~/.local/bin/vesper`, registers the desktop entry, `vesper://` handler, 4 KDE Plasma global shortcuts, the Plasma 6 panel widget, and the daily `vesper-vault-sync.timer`. If an older Vesper instance is running, it cleanly restarts it into the new binary (pass `--no-restart` to skip).
 
-Clean uninstall (add `--purge` to also delete `~/.config/kmusic` and `~/.cache/kmusic`):
+Clean uninstall (add `--purge` to also delete `~/.config/vesper` and `~/.cache/vesper`):
 
 ```bash
 ./uninstall.sh
@@ -123,11 +123,11 @@ Clean uninstall (add `--purge` to also delete `~/.config/kmusic` and `~/.cache/k
 ## CLI & Verification
 
 ```bash
-kmusic status [--json]      # Inspect active playback state
-kmusic toggle | play-pause | next | prev | like | dislike | shazam | quit
-kmusic open <yt-music-url>  # Open track or playlist in running instance
-kmusic --sync-vault         # Sync liked/disliked tracks into Discovery Vault
-kmusic --smoke-test         # Headless auth, Home, stream resolve & Opus decode check
+vesper status [--json]      # Inspect active playback state
+vesper toggle | play-pause | next | prev | like | dislike | shazam | quit
+vesper open <yt-music-url>  # Open track or playlist in running instance
+vesper --sync-vault         # Sync liked/disliked tracks into Discovery Vault
+vesper --smoke-test         # Headless auth, Home, stream resolve & Opus decode check
 ```
 
 Run tests & lints:
@@ -139,7 +139,7 @@ cargo test
 
 ## Disclaimer
 
-KMusic is an independent, unofficial desktop client and is not affiliated with, authorized by, endorsed by, or officially connected with Google LLC or YouTube. All product names, logos, and trademarks are the property of their respective owners.
+Vesper is an independent, unofficial desktop client and is not affiliated with, authorized by, endorsed by, or officially connected with Google LLC or YouTube. All product names, logos, and trademarks are the property of their respective owners.
 
 ## License
 

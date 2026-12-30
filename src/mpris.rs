@@ -9,10 +9,10 @@ use zbus::interface;
 use zbus::object_server::SignalEmitter;
 use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 
-pub const BUS_NAME: &str = "org.mpris.MediaPlayer2.kmusic";
+pub const BUS_NAME: &str = "org.mpris.MediaPlayer2.vesper";
 pub const MPRIS_PATH: &str = "/org/mpris/MediaPlayer2";
-pub const CONTROL_PATH: &str = "/dev/ardaaras/KMusic";
-pub const CONTROL_IFACE: &str = "dev.ardaaras.KMusic";
+pub const CONTROL_PATH: &str = "/dev/ardaaras/Vesper";
+pub const CONTROL_IFACE: &str = "dev.ardaaras.Vesper";
 
 #[derive(Debug, Clone)]
 pub enum ExternalControl {
@@ -80,12 +80,12 @@ impl MediaPlayer2Root {
 
     #[zbus(property)]
     fn identity(&self) -> &'static str {
-        "KMusic"
+        "Vesper"
     }
 
     #[zbus(property)]
     fn desktop_entry(&self) -> &'static str {
-        "kmusic"
+        "vesper"
     }
 
     #[zbus(property)]
@@ -273,16 +273,16 @@ impl MediaPlayer2Player {
     }
 }
 
-/// Custom D-Bus control interface (`dev.ardaaras.KMusic` at `/dev/ardaaras/KMusic`)
-/// powering global KDE shortcuts, CLI control (`kmusic like/dislike/shazam/toggle/status`),
+/// Custom D-Bus control interface (`dev.ardaaras.Vesper` at `/dev/ardaaras/Vesper`)
+/// powering global KDE shortcuts, CLI control (`vesper like/dislike/shazam/toggle/status`),
 /// and the Plasma 6 top-panel mini widget.
-struct KMusicControl {
+struct VesperControl {
     state: Arc<RwLock<PlaybackSnapshot>>,
     control_tx: Sender<ExternalControl>,
 }
 
-#[interface(name = "dev.ardaaras.KMusic")]
-impl KMusicControl {
+#[interface(name = "dev.ardaaras.Vesper")]
+impl VesperControl {
     fn toggle_window(&self) {
         let _ = self.control_tx.send(ExternalControl::ToggleWindow);
     }
@@ -376,7 +376,7 @@ fn build_metadata(snap: &PlaybackSnapshot) -> HashMap<String, OwnedValue> {
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
         .collect();
-    if let Ok(path) = ObjectPath::try_from(format!("/dev/ardaaras/kmusic/track/{clean_id}")) {
+    if let Ok(path) = ObjectPath::try_from(format!("/dev/ardaaras/vesper/track/{clean_id}")) {
         if let Ok(ov) = OwnedValue::try_from(Value::ObjectPath(path)) {
             map.insert("mpris:trackid".into(), ov);
         }
@@ -426,7 +426,7 @@ fn build_metadata(snap: &PlaybackSnapshot) -> HashMap<String, OwnedValue> {
     map
 }
 
-/// Single-instance check: if an existing KMusic instance owns `org.mpris.MediaPlayer2.kmusic`,
+/// Single-instance check: if an existing Vesper instance owns `org.mpris.MediaPlayer2.vesper`,
 /// ask it to raise/unhide its window via D-Bus and return `true` so the new process can exit cleanly.
 pub fn try_raise_existing_instance() -> bool {
     let Ok(conn) = zbus::blocking::Connection::session() else {
@@ -449,8 +449,8 @@ pub fn try_raise_existing_instance() -> bool {
     ok
 }
 
-/// Invokes a remote command on a running KMusic instance via D-Bus.
-/// Returns `Ok(Some(output))` when handled, `Ok(None)` if no output, or `Err` if KMusic isn't running.
+/// Invokes a remote command on a running Vesper instance via D-Bus.
+/// Returns `Ok(Some(output))` when handled, `Ok(None)` if no output, or `Err` if Vesper isn't running.
 pub fn call_remote_command(cmd: &str, arg: Option<&str>) -> Result<Option<String>, String> {
     let conn = zbus::blocking::Connection::session()
         .map_err(|e| format!("D-Bus session error: {e}"))?;
@@ -458,12 +458,12 @@ pub fn call_remote_command(cmd: &str, arg: Option<&str>) -> Result<Option<String
     match cmd {
         "toggle" => {
             conn.call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "ToggleWindow", &())
-                .map_err(|_| "KMusic is not running".to_string())?;
+                .map_err(|_| "Vesper is not running".to_string())?;
             Ok(None)
         }
         "show" | "raise" => {
             conn.call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "ShowWindow", &())
-                .map_err(|_| "KMusic is not running".to_string())?;
+                .map_err(|_| "Vesper is not running".to_string())?;
             Ok(None)
         }
         "quit" => {
@@ -474,28 +474,28 @@ pub fn call_remote_command(cmd: &str, arg: Option<&str>) -> Result<Option<String
                 "Quit",
                 &(),
             )
-            .map_err(|_| "KMusic is not running".to_string())?;
+            .map_err(|_| "Vesper is not running".to_string())?;
             Ok(None)
         }
         "play-pause" | "playpause" => {
             conn.call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "PlayPause", &())
-                .map_err(|_| "KMusic is not running".to_string())?;
+                .map_err(|_| "Vesper is not running".to_string())?;
             Ok(None)
         }
         "next" => {
             conn.call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "Next", &())
-                .map_err(|_| "KMusic is not running".to_string())?;
+                .map_err(|_| "Vesper is not running".to_string())?;
             Ok(None)
         }
         "prev" | "previous" => {
             conn.call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "Previous", &())
-                .map_err(|_| "KMusic is not running".to_string())?;
+                .map_err(|_| "Vesper is not running".to_string())?;
             Ok(None)
         }
         "like" => {
             let reply = conn
                 .call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "LikeCurrent", &())
-                .map_err(|_| "KMusic is not running".to_string())?;
+                .map_err(|_| "Vesper is not running".to_string())?;
             let title: String = reply.body().deserialize().unwrap_or_default();
             Ok(Some(if title.is_empty() {
                 "No track active".into()
@@ -506,7 +506,7 @@ pub fn call_remote_command(cmd: &str, arg: Option<&str>) -> Result<Option<String
         "dislike" => {
             let reply = conn
                 .call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "DislikeCurrent", &())
-                .map_err(|_| "KMusic is not running".to_string())?;
+                .map_err(|_| "Vesper is not running".to_string())?;
             let title: String = reply.body().deserialize().unwrap_or_default();
             Ok(Some(if title.is_empty() {
                 "No track active".into()
@@ -520,20 +520,20 @@ pub fn call_remote_command(cmd: &str, arg: Option<&str>) -> Result<Option<String
             #[cfg(feature = "shazam")]
             {
             conn.call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "StartShazam", &())
-                .map_err(|_| "KMusic is not running".to_string())?;
+                .map_err(|_| "Vesper is not running".to_string())?;
             Ok(Some("Shazam listening started...".into()))
             }
         }
         "open" => {
-            let uri = arg.ok_or_else(|| "Usage: kmusic open <youtube-music-url>".to_string())?;
+            let uri = arg.ok_or_else(|| "Usage: vesper open <youtube-music-url>".to_string())?;
             conn.call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "OpenUri", &(uri,))
-                .map_err(|_| "KMusic is not running".to_string())?;
-            Ok(Some(format!("Opening in KMusic: {uri}")))
+                .map_err(|_| "Vesper is not running".to_string())?;
+            Ok(Some(format!("Opening in Vesper: {uri}")))
         }
         "status" => {
             let reply = conn
                 .call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "GetStateJson", &())
-                .map_err(|_| "KMusic is not running".to_string())?;
+                .map_err(|_| "Vesper is not running".to_string())?;
             let json_str: String = reply.body().deserialize().unwrap_or_default();
             Ok(Some(json_str))
         }
@@ -548,7 +548,7 @@ pub fn spawn_mpris_server(
     let (tx, mut rx) = mpsc::unbounded_channel::<MprisEvent>();
 
     std::thread::Builder::new()
-        .name("kmusic-mpris".into())
+        .name("vesper-mpris".into())
         .spawn(move || {
             let Ok(rt) = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -561,7 +561,7 @@ pub fn spawn_mpris_server(
                 // Host the system tray on this same single-threaded Tokio runtime
                 // (avoids ksni::blocking spawning a 16-thread Tokio multi-thread pool)
                 let tray_handle =
-                    crate::tray::KMusicTray::spawn_async(control_tx.clone()).await;
+                    crate::tray::VesperTray::spawn_async(control_tx.clone()).await;
 
                 // Retry briefly in case a previous instance is still releasing D-Bus during restart
                 let mut conn_opt = None;
@@ -573,7 +573,7 @@ pub fn spawn_mpris_server(
                         state: Arc::clone(&shared_snap),
                         control_tx: control_tx.clone(),
                     };
-                    let control = KMusicControl {
+                    let control = VesperControl {
                         state: Arc::clone(&shared_snap),
                         control_tx: control_tx.clone(),
                     };

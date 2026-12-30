@@ -1,12 +1,12 @@
 %global debug_package %{nil}
 
-Name:           kmusic
+Name:           vesper
 Version:        0.1.1
 Release:        1%{?dist}
 Summary:        Lightweight native Rust YouTube Music desktop client for KDE Plasma
 
 License:        MIT
-URL:            https://github.com/Arda-Aras103/kmusic
+URL:            https://github.com/Arda-Aras103/vesper
 Source0:        %{name}-%{version}.tar.gz
 Source1:        %{name}-%{version}-vendor.tar.xz
 
@@ -36,19 +36,19 @@ awareness, and a Plasma 6 top-panel widget.
 cargo build --release --offline --locked
 
 %install
-install -Dm755 target/release/kmusic %{buildroot}%{_bindir}/kmusic
-install -Dm644 packaging/kmusic.desktop %{buildroot}%{_datadir}/applications/kmusic.desktop
-install -Dm644 packaging/kmusic.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/kmusic.svg
-mkdir -p %{buildroot}%{_datadir}/plasma/plasmoids/org.kde.plasma.kmusic
-cp -a kde/org.kde.plasma.kmusic/. %{buildroot}%{_datadir}/plasma/plasmoids/org.kde.plasma.kmusic/
+install -Dm755 target/release/vesper %{buildroot}%{_bindir}/vesper
+install -Dm644 packaging/vesper.desktop %{buildroot}%{_datadir}/applications/vesper.desktop
+install -Dm644 packaging/vesper.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/vesper.svg
+mkdir -p %{buildroot}%{_datadir}/plasma/plasmoids/org.kde.plasma.vesper
+cp -a kde/org.kde.plasma.vesper/. %{buildroot}%{_datadir}/plasma/plasmoids/org.kde.plasma.vesper/
 
 %files
 %license LICENSE
 %doc README.md
-%{_bindir}/kmusic
-%{_datadir}/applications/kmusic.desktop
-%{_datadir}/icons/hicolor/scalable/apps/kmusic.svg
-%{_datadir}/plasma/plasmoids/org.kde.plasma.kmusic/
+%{_bindir}/vesper
+%{_datadir}/applications/vesper.desktop
+%{_datadir}/icons/hicolor/scalable/apps/vesper.svg
+%{_datadir}/plasma/plasmoids/org.kde.plasma.vesper/
 
 %changelog
 * Wed Dec 30 2026 Arda Aras Cavdur <cavduraras103@gmail.com> - 0.1.1-1

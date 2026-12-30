@@ -99,7 +99,7 @@ where
         return;
     }
     thread::Builder::new()
-        .name("kmusic-mpris-art".into())
+        .name("vesper-mpris-art".into())
         .spawn(move || {
             let dir = covers_dir();
             let _ = fs::create_dir_all(&dir);
@@ -191,7 +191,7 @@ impl CoverCache {
         // One-time background disk LRU cleanup on startup
         let startup_dir = disk_dir.clone();
         thread::Builder::new()
-            .name("kmusic-cover-gc".into())
+            .name("vesper-cover-gc".into())
             .spawn(move || {
                 let _ = evict_covers_disk_lru(&startup_dir, MAX_COVER_DISK_BYTES);
             })
@@ -208,7 +208,7 @@ impl CoverCache {
             let writes = Arc::clone(&disk_writes);
             let http = shared_cover_http().clone();
             thread::Builder::new()
-                .name("kmusic-cover-loader".into())
+                .name("vesper-cover-loader".into())
                 .spawn(move || {
                     while let Ok(url) = rx.recv() {
                         let (color_img, wrote_new) = load_or_fetch(&http, &dir, &url);
@@ -377,7 +377,7 @@ mod tests {
 
     #[test]
     fn test_evict_covers_disk_lru_removes_oldest_first() {
-        let dir = std::env::temp_dir().join(format!("kmusic_cover_lru_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vesper_cover_lru_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 

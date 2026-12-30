@@ -46,21 +46,21 @@ use eframe::egui;
 
 fn print_cli_help() {
     println!(
-        "KMusic — Native Rust YouTube Music client for KDE Plasma\n\
+        "Vesper — Native Rust YouTube Music client for KDE Plasma\n\
          \n\
          Usage:\n\
-           kmusic                     Launch KMusic (or raise running window)\n\
-           kmusic toggle              Show/hide running window (or launch if closed)\n\
-           kmusic play-pause          Toggle play/pause on running instance\n\
-           kmusic next | prev         Skip to next / previous track\n\
-           kmusic like                Like/unlike current track (+ KDE OSD)\n\
-           kmusic dislike             Dislike current track, vault & skip (+ KDE OSD)\n\
-           kmusic shazam              Recognize system audio via Shazam (+ notification)\n\
-           kmusic status [--json]     Print current playback state\n\
-           kmusic open <url>          Open YouTube Music track/playlist URL in KMusic\n\
-           kmusic quit                Gracefully quit running KMusic instance\n\
-           kmusic --sync-vault        Sync liked/disliked tracks into Discovery Vault\n\
-           kmusic --smoke-test        Run headless auth, Home, resolve & decode check"
+           vesper                     Launch Vesper (or raise running window)\n\
+           vesper toggle              Show/hide running window (or launch if closed)\n\
+           vesper play-pause          Toggle play/pause on running instance\n\
+           vesper next | prev         Skip to next / previous track\n\
+           vesper like                Like/unlike current track (+ KDE OSD)\n\
+           vesper dislike             Dislike current track, vault & skip (+ KDE OSD)\n\
+           vesper shazam              Recognize system audio via Shazam (+ notification)\n\
+           vesper status [--json]     Print current playback state\n\
+           vesper open <url>          Open YouTube Music track/playlist URL in Vesper\n\
+           vesper quit                Gracefully quit running Vesper instance\n\
+           vesper --sync-vault        Sync liked/disliked tracks into Discovery Vault\n\
+           vesper --smoke-test        Run headless auth, Home, resolve & decode check"
     );
 }
 
@@ -131,7 +131,7 @@ fn main() -> eframe::Result<()> {
                         if matches!(cmd, "like" | "dislike" | "shazam") {
                             system_audio::show_kde_osd(
                                 "audio-volume-muted",
-                                "KMusic is not running",
+                                "Vesper is not running",
                             );
                             std::thread::sleep(std::time::Duration::from_millis(120));
                         }
@@ -142,7 +142,7 @@ fn main() -> eframe::Result<()> {
             }
             url if url.starts_with("http://")
                 || url.starts_with("https://")
-                || url.starts_with("kmusic://") =>
+                || url.starts_with("vesper://") =>
             {
                 let target = normalize_incoming_uri(url);
                 if mpris::call_remote_command("open", Some(&target)).is_ok() {
@@ -192,15 +192,15 @@ fn instance_lock_path() -> std::path::PathBuf {
     if let Ok(rt) = std::env::var("XDG_RUNTIME_DIR") {
         let p = std::path::PathBuf::from(rt);
         if p.is_dir() {
-            return p.join("kmusic.lock");
+            return p.join("vesper.lock");
         }
     }
-    config::cache_dir().join("kmusic.lock")
+    config::cache_dir().join("vesper.lock")
 }
 
 /// Acquires an exclusive non-blocking advisory lock (`flock`).
-/// Returns `Some(File)` if this process is the sole KMusic instance (keep handle alive until exit),
-/// or `None` if another KMusic GUI process already holds the lock.
+/// Returns `Some(File)` if this process is the sole Vesper instance (keep handle alive until exit),
+/// or `None` if another Vesper GUI process already holds the lock.
 fn acquire_instance_lock() -> Option<std::fs::File> {
     use std::os::unix::io::AsRawFd;
 
@@ -233,8 +233,8 @@ fn launch_gui(initial_uri: Option<String>) -> eframe::Result<()> {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("KMusic — YouTube Music")
-            .with_app_id("kmusic")
+            .with_title("Vesper — YouTube Music")
+            .with_app_id("vesper")
             .with_inner_size([1160.0, 740.0])
             .with_min_inner_size([860.0, 560.0])
             .with_icon(icon),
@@ -242,16 +242,16 @@ fn launch_gui(initial_uri: Option<String>) -> eframe::Result<()> {
     };
 
     eframe::run_native(
-        "KMusic",
+        "Vesper",
         options,
-        Box::new(move |cc| Ok(Box::new(ui::KMusicApp::new(cc, initial_uri)))),
+        Box::new(move |cc| Ok(Box::new(ui::VesperApp::new(cc, initial_uri)))),
     )
 }
 
-/// Decodes `kmusic://open?url=https%3A%2F%2F...` or `kmusic://watch?v=...` into a standard URL.
+/// Decodes `vesper://open?url=https%3A%2F%2F...` or `vesper://watch?v=...` into a standard URL.
 fn normalize_incoming_uri(raw: &str) -> String {
     let trimmed = raw.trim();
-    if let Some(rest) = trimmed.strip_prefix("kmusic://") {
+    if let Some(rest) = trimmed.strip_prefix("vesper://") {
         if let Some(q_idx) = rest.find("url=") {
             let encoded = &rest[q_idx + 4..];
             let encoded = encoded.split('&').next().unwrap_or(encoded);
@@ -446,15 +446,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_normalize_incoming_kmusic_uri() {
+    fn test_normalize_incoming_vesper_uri() {
         assert_eq!(
             normalize_incoming_uri(
-                "kmusic://open?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DkhnokW3Mw24"
+                "vesper://open?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DkhnokW3Mw24"
             ),
             "https://music.youtube.com/watch?v=khnokW3Mw24"
         );
         assert_eq!(
-            normalize_incoming_uri("kmusic://watch?v=XoFDZ1R36jQ"),
+            normalize_incoming_uri("vesper://watch?v=XoFDZ1R36jQ"),
             "https://music.youtube.com/watch?v=XoFDZ1R36jQ"
         );
         assert_eq!(

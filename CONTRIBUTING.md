@@ -1,6 +1,6 @@
-# Contributing to KMusic
+# Contributing to Vesper
 
-Thanks for your interest in contributing to **KMusic**! Bug reports, distro packaging help, UI/UX refinements, and code PRs are all welcome.
+Thanks for your interest in contributing to **Vesper**! Bug reports, distro packaging help, UI/UX refinements, and code PRs are all welcome.
 
 ## Development Setup
 

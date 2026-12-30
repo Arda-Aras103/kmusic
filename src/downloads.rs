@@ -41,7 +41,7 @@ impl DownloadedItem {
 
 pub fn downloads_dir() -> PathBuf {
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()));
-    let dir = home.join("Music").join("KMusic");
+    let dir = home.join("Music").join("Vesper");
     let _ = fs::create_dir_all(&dir);
     dir
 }
@@ -294,7 +294,7 @@ fn download_cover_file(url: &str, dest: &Path) -> Result<(), String> {
 }
 
 fn load_downloads_index(dir: &Path) -> HashMap<String, DownloadedItem> {
-    let p = dir.join(".kmusic-downloads.json");
+    let p = dir.join(".vesper-downloads.json");
     match fs::read_to_string(p) {
         Ok(raw) => serde_json::from_str(&raw).unwrap_or_default(),
         Err(_) => HashMap::new(),
@@ -302,7 +302,7 @@ fn load_downloads_index(dir: &Path) -> HashMap<String, DownloadedItem> {
 }
 
 fn save_downloads_index(dir: &Path, map: &HashMap<String, DownloadedItem>) {
-    let p = dir.join(".kmusic-downloads.json");
+    let p = dir.join(".vesper-downloads.json");
     if let Ok(json) = serde_json::to_string_pretty(map) {
         let tmp = p.with_extension("json.tmp");
         if fs::write(&tmp, json).is_ok() {

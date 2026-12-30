@@ -70,7 +70,7 @@ impl StreamResolver {
     pub fn prewarm_async(&self) {
         let this = self.clone();
         thread::Builder::new()
-            .name("kmusic-prewarm".into())
+            .name("vesper-prewarm".into())
             .spawn(move || {
                 let _ = this.get_verified_visitor_data(false);
             })
@@ -135,7 +135,7 @@ impl StreamResolver {
         }
         let this = self.clone();
         thread::Builder::new()
-            .name(format!("kmusic-prefetch-{video_id}"))
+            .name(format!("vesper-prefetch-{video_id}"))
             .spawn(move || {
                 let _ = this.resolve(&video_id, cookies_file.as_deref());
                 if let Ok(mut guard) = this.in_flight.lock() {

@@ -960,7 +960,7 @@ pub fn start_controller(
     let cmd_tx_init = cmd_tx.clone();
 
     thread::Builder::new()
-        .name("kmusic-controller".into())
+        .name("vesper-controller".into())
         .spawn(move || {
             let mut ctrl = Controller {
                 state: state_bg,
@@ -1445,7 +1445,7 @@ impl Controller {
             ExternalControl::StartShazam => {
                 self.shazam_notify_desktop = true;
                 crate::system_audio::show_desktop_notification(
-                    "KMusic Shazam",
+                    "Vesper Shazam",
                     "Listening to system audio (~6s)...",
                     "audio-input-microphone",
                 );
@@ -1474,7 +1474,7 @@ impl Controller {
                     });
                     crate::system_audio::show_kde_osd(
                         "media-playback-start",
-                        "Opening track in KMusic",
+                        "Opening track in Vesper",
                     );
                 } else if let Some(list_id) = extract_youtube_playlist_id(&uri) {
                     let browse = if list_id.starts_with("VL") || list_id.starts_with("MPREb_") {
@@ -1501,7 +1501,7 @@ impl Controller {
                     self.handle_command(AppCommand::TogglePlayPause);
                     crate::system_audio::show_kde_osd(
                         "audio-volume-muted",
-                        "Headphones disconnected — KMusic paused",
+                        "Headphones disconnected — Vesper paused",
                     );
                 }
             }
@@ -2424,7 +2424,7 @@ impl Controller {
                 let client = self.innertube.clone();
                 let tx = self.worker_tx.clone();
                 thread::Builder::new()
-                    .name("kmusic-vault-sync".into())
+                    .name("vesper-vault-sync".into())
                     .spawn(move || {
                         let liked = client.fetch_all_liked_tracks(25);
                         let disliked = client.fetch_history_disliked_tracks(8).unwrap_or_default();
@@ -2559,7 +2559,7 @@ impl Controller {
                 let tx = self.worker_tx.clone();
                 thread::spawn(move || {
                     let res = client
-                        .create_playlist(&trimmed, "Saved from KMusic queue", &privacy)
+                        .create_playlist(&trimmed, "Saved from Vesper queue", &privacy)
                         .and_then(|pid| {
                             client.add_tracks_to_playlist(&pid, &video_ids)?;
                             Ok(pid)
@@ -2594,7 +2594,7 @@ impl Controller {
                 let tx = self.worker_tx.clone();
 
                 thread::Builder::new()
-                    .name(format!("kmusic-dl-{vid}"))
+                    .name(format!("vesper-dl-{vid}"))
                     .spawn(move || {
                         let res = if let Some(local) = cached_path {
                             download_track_to_disk(
@@ -2653,7 +2653,7 @@ impl Controller {
                 let cookies_file = self.innertube.auth_snapshot().netscape_file;
                 let tx = self.worker_tx.clone();
                 thread::Builder::new()
-                    .name("kmusic-bulk-dl".into())
+                    .name("vesper-bulk-dl".into())
                     .spawn(move || {
                         let mut done = 0usize;
                         let mut skipped = 0usize;
@@ -2828,7 +2828,7 @@ impl Controller {
                 }
                 let tx = self.worker_tx.clone();
                 thread::Builder::new()
-                    .name("kmusic-shazam".into())
+                    .name("vesper-shazam".into())
                     .spawn(move || {
                         let res = recognize_system_audio();
                         let _ = tx.send(WorkerResult::ShazamFinished(res));
@@ -3224,7 +3224,7 @@ impl Controller {
                 let cache = self.audio_cache.clone();
                 let tx = self.worker_tx.clone();
                 thread::Builder::new()
-                    .name(format!("kmusic-precache-{}", nt.video_id))
+                    .name(format!("vesper-precache-{}", nt.video_id))
                     .spawn(move || {
                         if let Ok(stream) = resolver.resolve(&nt.video_id, cf.as_deref()) {
                             if cache_enabled && max_mb > 0 {
@@ -3822,7 +3822,7 @@ impl Controller {
                     match res {
                         Ok(item) => {
                             s.status_toast = Some(format!(
-                                "Downloaded ({}) → ~/Music/KMusic/{}",
+                                "Downloaded ({}) → ~/Music/Vesper/{}",
                                 item.format,
                                 item.path
                                     .file_name()

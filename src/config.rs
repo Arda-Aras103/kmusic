@@ -6,27 +6,27 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub fn config_dir() -> PathBuf {
-    if let Some(dirs) = ProjectDirs::from("dev", "ardaaras", "kmusic") {
+    if let Some(dirs) = ProjectDirs::from("dev", "ardaaras", "vesper") {
         let p = dirs.config_dir().to_path_buf();
         let _ = fs::create_dir_all(&p);
         return p;
     }
     let fallback = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
         .join(".config")
-        .join("kmusic");
+        .join("vesper");
     let _ = fs::create_dir_all(&fallback);
     fallback
 }
 
 pub fn cache_dir() -> PathBuf {
-    if let Some(dirs) = ProjectDirs::from("dev", "ardaaras", "kmusic") {
+    if let Some(dirs) = ProjectDirs::from("dev", "ardaaras", "vesper") {
         let p = dirs.cache_dir().to_path_buf();
         let _ = fs::create_dir_all(&p);
         return p;
     }
     let fallback = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
         .join(".cache")
-        .join("kmusic");
+        .join("vesper");
     let _ = fs::create_dir_all(&fallback);
     fallback
 }
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn test_session_state_round_trip() {
-        let dir = std::env::temp_dir().join(format!("kmusic_state_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vesper_state_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let path = dir.join("state.json");
 
@@ -246,7 +246,7 @@ mod tests {
     #[test]
     fn test_home_cache_round_trip() {
         use crate::models::ShelfItem;
-        let dir = std::env::temp_dir().join(format!("kmusic_home_cache_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vesper_home_cache_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let path = dir.join("home_cache.json");
 

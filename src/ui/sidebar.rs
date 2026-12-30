@@ -23,7 +23,7 @@ pub fn render_sidebar(
     // Brand Header + Back/Forward nav + Ctrl+K
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new("♪ KMusic")
+            RichText::new("♪ Vesper")
                 .size(19.0)
                 .strong()
                 .color(ACCENT),

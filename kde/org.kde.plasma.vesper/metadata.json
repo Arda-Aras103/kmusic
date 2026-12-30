@@ -4,11 +4,11 @@
   "X-Plasma-API-Minimum-Version": "6.0",
   "X-Plasma-MainScript": "ui/main.qml",
   "KPlugin": {
-    "Id": "org.kde.plasma.kmusic",
-    "Name": "KMusic Now Playing",
-    "Description": "Compact Tokyo Night top-panel controller for KMusic (YouTube Music) with quick playback and like/dislike buttons.",
+    "Id": "org.kde.plasma.vesper",
+    "Name": "Vesper Now Playing",
+    "Description": "Compact Tokyo Night top-panel controller for Vesper (YouTube Music) with quick playback and like/dislike buttons.",
     "Category": "Multimedia",
-    "Icon": "kmusic",
+    "Icon": "vesper",
     "Version": "1.0.0",
     "License": "MIT",
     "Authors": [

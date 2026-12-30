@@ -34,7 +34,7 @@ pub enum NowPlayingTab {
     Played,
 }
 
-pub struct KMusicApp {
+pub struct VesperApp {
     ctrl: AppControllerHandle,
     covers: CoverCache,
     page: ActivePage,
@@ -71,7 +71,7 @@ pub struct KMusicApp {
     last_hangul_state_ptr: usize,
 }
 
-impl KMusicApp {
+impl VesperApp {
     pub fn new(cc: &eframe::CreationContext<'_>, initial_uri: Option<String>) -> Self {
         crate::fonts::apply_system_fonts(&cc.egui_ctx);
         theme::apply_tokyo_night(&cc.egui_ctx);
@@ -470,7 +470,7 @@ impl KMusicApp {
                 ui.label(egui::RichText::new("Playlist Name:").size(12.5).color(TEXT_MUTED));
                 ui.add(
                     egui::TextEdit::singleline(&mut self.save_queue_title)
-                        .hint_text("e.g. KMusic Radio Session...")
+                        .hint_text("e.g. Vesper Radio Session...")
                         .desired_width(330.0),
                 );
                 ui.add_space(8.0);
@@ -528,7 +528,7 @@ impl KMusicApp {
     }
 }
 
-impl eframe::App for KMusicApp {
+impl eframe::App for VesperApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.covers.poll(ctx);
 
@@ -574,7 +574,7 @@ impl eframe::App for KMusicApp {
         let mut want_forward = false;
 
         // 1. Bottom persistent YouTube Music-style player bar (full-width seek bar on top edge)
-        egui::TopBottomPanel::bottom("kmusic_player_bar")
+        egui::TopBottomPanel::bottom("vesper_player_bar")
             .exact_height(72.0)
             .frame(
                 egui::Frame::none()
@@ -596,7 +596,7 @@ impl eframe::App for KMusicApp {
             });
 
         // 2. Left navigation & playlists sidebar
-        egui::SidePanel::left("kmusic_sidebar")
+        egui::SidePanel::left("vesper_sidebar")
             .exact_width(232.0)
             .resizable(false)
             .frame(

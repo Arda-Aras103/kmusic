@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an enhancement, packaging target, or integration for KMusic
+about: Suggest an enhancement, packaging target, or integration for Vesper
 title: "[feat] "
 labels: enhancement
 ---

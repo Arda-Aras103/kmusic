@@ -24,35 +24,35 @@ PlasmoidItem {
     readonly property color colRed: "#f7768e"
 
     // Event-driven MPRIS2 binding (zero background polling timers / zero idle forks)
-    property var kmusicPlayer: null
+    property var vesperPlayer: null
     property bool isLiked: false
     property bool isDisliked: false
     property int actionSeq: 0
 
-    readonly property bool running: kmusicPlayer !== null
-    readonly property string title: kmusicPlayer ? String(kmusicPlayer.track || "") : ""
-    readonly property string artist: kmusicPlayer ? String(kmusicPlayer.artist || "") : ""
-    readonly property string album: kmusicPlayer ? String(kmusicPlayer.album || "") : ""
-    readonly property bool isPlaying: kmusicPlayer !== null && kmusicPlayer.playbackStatus === Mpris.PlaybackStatus.Playing
+    readonly property bool running: vesperPlayer !== null
+    readonly property string title: vesperPlayer ? String(vesperPlayer.track || "") : ""
+    readonly property string artist: vesperPlayer ? String(vesperPlayer.artist || "") : ""
+    readonly property string album: vesperPlayer ? String(vesperPlayer.album || "") : ""
+    readonly property bool isPlaying: vesperPlayer !== null && vesperPlayer.playbackStatus === Mpris.PlaybackStatus.Playing
     readonly property string statusText: {
-        if (!kmusicPlayer) return "Stopped"
-        if (kmusicPlayer.playbackStatus === Mpris.PlaybackStatus.Playing) return "Playing"
-        if (kmusicPlayer.playbackStatus === Mpris.PlaybackStatus.Paused) return "Paused"
+        if (!vesperPlayer) return "Stopped"
+        if (vesperPlayer.playbackStatus === Mpris.PlaybackStatus.Playing) return "Playing"
+        if (vesperPlayer.playbackStatus === Mpris.PlaybackStatus.Paused) return "Paused"
         return "Stopped"
     }
 
-    readonly property string statusCmd: "\"$HOME/.local/bin/kmusic\" status --json"
+    readonly property string statusCmd: "\"$HOME/.local/bin/vesper\" status --json"
 
     switchWidth: Kirigami.Units.gridUnit * 12
     switchHeight: Kirigami.Units.gridUnit * 12
     preferredRepresentation: compactRepresentation
 
-    Plasmoid.icon: "kmusic"
+    Plasmoid.icon: "vesper"
 
     toolTipMainText: {
-        if (!running) return "KMusic (Click to launch)"
+        if (!running) return "Vesper (Click to launch)"
         if (title.length > 0) return title + (artist.length > 0 ? (" — " + artist) : "")
-        return "KMusic — " + statusText
+        return "Vesper — " + statusText
     }
     toolTipSubText: {
         if (!running) return "YouTube Music desktop client"
@@ -67,18 +67,18 @@ PlasmoidItem {
     Mpris.Mpris2Model {
         id: mprisModel
 
-        function syncKMusicPlayer() {
+        function syncVesperPlayer() {
             var CONTAINER_ROLE = Qt.UserRole + 1
             var found = null
             for (var i = 0; i < mprisModel.rowCount(); i++) {
                 var p = mprisModel.data(mprisModel.index(i, 0), CONTAINER_ROLE)
-                if (p && (p.identity === "KMusic" || p.desktopEntry === "kmusic")) {
+                if (p && (p.identity === "Vesper" || p.desktopEntry === "vesper")) {
                     found = p
                     break
                 }
             }
-            if (root.kmusicPlayer !== found) {
-                root.kmusicPlayer = found
+            if (root.vesperPlayer !== found) {
+                root.vesperPlayer = found
                 if (found) {
                     ratingDebounce.restart()
                 } else {
@@ -88,16 +88,16 @@ PlasmoidItem {
             }
         }
 
-        Component.onCompleted: syncKMusicPlayer()
-        onRowsInserted: syncKMusicPlayer()
-        onRowsRemoved: syncKMusicPlayer()
-        onModelReset: syncKMusicPlayer()
+        Component.onCompleted: syncVesperPlayer()
+        onRowsInserted: syncVesperPlayer()
+        onRowsRemoved: syncVesperPlayer()
+        onModelReset: syncVesperPlayer()
     }
 
     // Only refreshes like/dislike when MPRIS2 pushes a track or metadata change (0 idle polls)
     Connections {
-        target: root.kmusicPlayer
-        enabled: root.kmusicPlayer !== null
+        target: root.vesperPlayer
+        enabled: root.vesperPlayer !== null
         function onTrackChanged() { ratingDebounce.restart() }
         function onMetadataChanged() { ratingDebounce.restart() }
     }
@@ -139,7 +139,7 @@ PlasmoidItem {
 
     function runAction(subcmd) {
         root.actionSeq += 1
-        var cmd = "\"$HOME/.local/bin/kmusic\" " + subcmd + " >/dev/null 2>&1 & # " + root.actionSeq
+        var cmd = "\"$HOME/.local/bin/vesper\" " + subcmd + " >/dev/null 2>&1 & # " + root.actionSeq
         execSource.connectSource(cmd)
     }
 
@@ -205,7 +205,7 @@ PlasmoidItem {
             anchors.centerIn: parent
             spacing: 4
 
-            // KMusic toggle/launch button
+            // Vesper toggle/launch button
             Rectangle {
                 implicitWidth: brandRow.implicitWidth + 8
                 implicitHeight: 22
@@ -222,13 +222,13 @@ PlasmoidItem {
                     Kirigami.Icon {
                         Layout.preferredWidth: 15
                         Layout.preferredHeight: 15
-                        source: "kmusic"
+                        source: "vesper"
                         opacity: root.running ? 1.0 : 0.65
                     }
 
                     QQC2.Label {
                         visible: !root.running
-                        text: "KMusic"
+                        text: "Vesper"
                         color: brandMa.containsMouse ? root.colAccent : root.colDim
                         font.pixelSize: 11
                         font.weight: Font.DemiBold
@@ -242,8 +242,8 @@ PlasmoidItem {
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                     onClicked: function(mouse) {
-                        if (mouse.button === Qt.MiddleButton && root.kmusicPlayer) {
-                            root.kmusicPlayer.PlayPause()
+                        if (mouse.button === Qt.MiddleButton && root.vesperPlayer) {
+                            root.vesperPlayer.PlayPause()
                         } else {
                             root.runAction("toggle")
                         }
@@ -251,7 +251,7 @@ PlasmoidItem {
                 }
             }
 
-            // Quick KMusic-only actions (complements plasmusic-toolbar without duplicating title)
+            // Quick Vesper-only actions (complements plasmusic-toolbar without duplicating title)
             PanelBtn {
                 visible: root.running && root.title.length > 0
                 iconName: "rating"
@@ -304,7 +304,7 @@ PlasmoidItem {
             QQC2.Label {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
-                text: root.title.length > 0 ? root.title : (root.running ? "KMusic — Idle" : "KMusic is not running")
+                text: root.title.length > 0 ? root.title : (root.running ? "Vesper — Idle" : "Vesper is not running")
                 color: root.colText
                 font.pixelSize: 13
                 font.weight: Font.Bold
@@ -327,7 +327,7 @@ PlasmoidItem {
                     iconName: "media-skip-backward"
                     tip: "Previous"
                     onClicked: {
-                        if (root.kmusicPlayer) root.kmusicPlayer.Previous()
+                        if (root.vesperPlayer) root.vesperPlayer.Previous()
                         else root.runAction("prev")
                     }
                 }
@@ -337,7 +337,7 @@ PlasmoidItem {
                     activeHighlight: root.isPlaying
                     tip: root.isPlaying ? "Pause" : "Play"
                     onClicked: {
-                        if (root.kmusicPlayer) root.kmusicPlayer.PlayPause()
+                        if (root.vesperPlayer) root.vesperPlayer.PlayPause()
                         else root.runAction("play-pause")
                     }
                 }
@@ -345,7 +345,7 @@ PlasmoidItem {
                     iconName: "media-skip-forward"
                     tip: "Next"
                     onClicked: {
-                        if (root.kmusicPlayer) root.kmusicPlayer.Next()
+                        if (root.vesperPlayer) root.vesperPlayer.Next()
                         else root.runAction("next")
                     }
                 }

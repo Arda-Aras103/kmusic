@@ -646,7 +646,7 @@ pub fn render_offline(
                                             if ui
                                                 .small_button(format!("↓ {}", fmt.short_label()))
                                                 .on_hover_text(format!(
-                                                    "Save to ~/Music/KMusic as {}",
+                                                    "Save to ~/Music/Vesper as {}",
                                                     fmt.short_label()
                                                 ))
                                                 .clicked()
@@ -1057,7 +1057,7 @@ pub fn render_equalizer(
                         });
                     });
                     ui.label(
-                        RichText::new("Applies only to KMusic output without affecting game-mode or system audio. Sliders update in real time.")
+                        RichText::new("Applies only to Vesper output without affecting game-mode or system audio. Sliders update in real time.")
                             .size(11.5)
                             .color(TEXT_DIM),
                     );

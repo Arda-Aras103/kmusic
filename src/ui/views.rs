@@ -18,7 +18,7 @@ use rand::seq::SliceRandom;
 /// IMPORTANT: Never call `ctx.request_repaint_after(...)` inside `ctx.data_mut(...)`
 /// because `egui::Context` uses a non-reentrant `RwLock` (calling both nested deadlocks!).
 fn should_fire_hover_prefetch(ctx: &egui::Context, video_id: &str) -> bool {
-    let key = egui::Id::new("kmusic_hover_prefetch_state");
+    let key = egui::Id::new("vesper_hover_prefetch_state");
     let now = ctx.input(|i| i.time);
     let (fire, schedule_repaint) = ctx.data_mut(|d| {
         let state = d.get_temp_mut_or_insert_with(key, || (String::new(), now, false));
@@ -2180,7 +2180,7 @@ pub fn render_settings(
                 }
                 ui.add_space(4.0);
                 ui.label(
-                    RichText::new("MPRIS2 service (org.mpris.MediaPlayer2.kmusic) and direct PipeWire audio output are active (never triggers game-mode mpv rule).")
+                    RichText::new("MPRIS2 service (org.mpris.MediaPlayer2.vesper) and direct PipeWire audio output are active (never triggers game-mode mpv rule).")
                         .size(11.5)
                         .color(TEXT_DIM),
                 );
@@ -2189,7 +2189,7 @@ pub fn render_settings(
             ui.add_space(12.0);
 
             // 2b. Local Audio LRU Cache
-            section_card(ui, "Local Audio Cache & Instant Seek (~/.cache/kmusic/audio)", |ui| {
+            section_card(ui, "Local Audio Cache & Instant Seek (~/.cache/vesper/audio)", |ui| {
                 if ui
                     .checkbox(
                         &mut cfg.audio_cache_enabled,
@@ -2308,7 +2308,7 @@ pub fn render_settings(
                     ("Ctrl+K", "Quick command & search palette"),
                     ("Ctrl+F or /", "Focus search input"),
                     ("Ctrl+Q", "Quit application completely"),
-                    ("Meta+Shift+M", "Global: Show / hide KMusic window"),
+                    ("Meta+Shift+M", "Global: Show / hide Vesper window"),
                     ("Meta+Alt+L", "Global: Like / unlike current track (+ OSD)"),
                     ("Meta+Alt+D", "Global: Dislike, vault & skip track (+ OSD)"),
                     ("Meta+Alt+S", "Global: Shazam system audio (+ notification)"),

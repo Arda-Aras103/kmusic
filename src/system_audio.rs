@@ -215,7 +215,7 @@ fn write_ee_panel_active_preset(preset: &str) {
 }
 
 /// Automatically loads the matching EasyEffects preset using configured sink rules
-/// when KMusic plays on headphones, unless `game-mode` is active.
+/// when Vesper plays on headphones, unless `game-mode` is active.
 /// Returns `Some(preset_name)` if a preset switch was performed.
 pub fn sync_easyeffects_for_current_sink_with_rules(rules: &[SinkPresetRule]) -> Option<String> {
     if is_game_mode_active() {
@@ -244,7 +244,7 @@ pub fn sync_easyeffects_for_current_sink_with_rules(rules: &[SinkPresetRule]) ->
 /// headphone/Bluetooth disconnects and active sink switches.
 pub fn spawn_sink_watcher(control_tx: Sender<ExternalControl>) {
     thread::Builder::new()
-        .name("kmusic-sink-watch".into())
+        .name("vesper-sink-watch".into())
         .spawn(move || {
             let mut last_sink = query_default_sink();
             let mut last_headphone_seen = last_sink
@@ -345,7 +345,7 @@ pub fn show_kde_osd(icon: &str, text: &str) {
             .unwrap_or(false);
         if !ok {
             let _ = Command::new("notify-send")
-                .args(["-a", "KMusic", "-t", "2200", "-i", &icon, "KMusic", &text])
+                .args(["-a", "Vesper", "-t", "2200", "-i", &icon, "Vesper", &text])
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .status();
@@ -360,7 +360,7 @@ pub fn show_desktop_notification(title: &str, body: &str, icon: &str) {
     let icon = icon.to_string();
     thread::spawn(move || {
         let _ = Command::new("notify-send")
-            .args(["-a", "KMusic", "-t", "4500", "-i", &icon, &title, &body])
+            .args(["-a", "Vesper", "-t", "4500", "-i", &icon, &title, &body])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
@@ -384,7 +384,7 @@ pub fn control_kwin_window(action: KWinWindowAction) -> bool {
 var wins = workspace.windowList();
 for (var i = 0; i < wins.length; i++) {
     var w = wins[i];
-    if (String(w.resourceClass).toLowerCase() === "kmusic") {
+    if (String(w.resourceClass).toLowerCase() === "vesper") {
         w.minimized = true;
         w.skipTaskbar = true;
         w.skipSwitcher = true;
@@ -397,7 +397,7 @@ for (var i = 0; i < wins.length; i++) {
 var wins = workspace.windowList();
 for (var i = 0; i < wins.length; i++) {
     var w = wins[i];
-    if (String(w.resourceClass).toLowerCase() === "kmusic") {
+    if (String(w.resourceClass).toLowerCase() === "vesper") {
         w.skipTaskbar = false;
         w.skipSwitcher = false;
         w.minimized = false;
@@ -414,7 +414,7 @@ for (var i = 0; i < wins.length; i++) {
 var wins = workspace.windowList();
 for (var i = 0; i < wins.length; i++) {
     var w = wins[i];
-    if (String(w.resourceClass).toLowerCase() === "kmusic") {
+    if (String(w.resourceClass).toLowerCase() === "vesper") {
         var onCur = true;
         if (workspace.currentDesktop && w.desktops && w.desktops.length > 0) {
             onCur = false;
@@ -442,7 +442,7 @@ for (var i = 0; i < wins.length; i++) {
     };
 
     let tmp_name = format!(
-        "kmusic_kwin_{}_{}.js",
+        "vesper_kwin_{}_{}.js",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -453,7 +453,7 @@ for (var i = 0; i < wins.length; i++) {
     if fs::write(&tmp_path, body).is_err() {
         return false;
     }
-    let script_id = format!("kmusic_ctl_{}", std::process::id());
+    let script_id = format!("vesper_ctl_{}", std::process::id());
 
     let load_out = Command::new("qdbus-qt6")
         .args([

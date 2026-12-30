@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=KMusic
+Name=Vesper
 GenericName=YouTube Music Player
 Comment=Lightweight native Rust YouTube Music client for KDE Plasma
-Exec=/usr/bin/kmusic %u
-Icon=kmusic
+Exec=/usr/bin/vesper %u
+Icon=vesper
 Terminal=false
 Categories=AudioVideo;Audio;Player;Music;
 Keywords=youtube;music;ytmusic;audio;stream;
-MimeType=x-scheme-handler/kmusic;
-StartupWMClass=kmusic
+MimeType=x-scheme-handler/vesper;
+StartupWMClass=vesper

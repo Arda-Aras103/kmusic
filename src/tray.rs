@@ -2,14 +2,14 @@ use crate::mpris::ExternalControl;
 use crossbeam_channel::Sender;
 use ksni::{Handle, Icon, MenuItem, ToolTip, Tray, TrayMethods};
 
-pub struct KMusicTray {
+pub struct VesperTray {
     pub now_playing: String,
     pub is_playing: bool,
     pub control_tx: Sender<ExternalControl>,
     icon_cache: Vec<Icon>,
 }
 
-impl KMusicTray {
+impl VesperTray {
     pub async fn spawn_async(control_tx: Sender<ExternalControl>) -> Option<Handle<Self>> {
         let tray = Self {
             now_playing: "Stopped".into(),
@@ -21,13 +21,13 @@ impl KMusicTray {
     }
 }
 
-impl Tray for KMusicTray {
+impl Tray for VesperTray {
     fn id(&self) -> String {
-        "kmusic".into()
+        "vesper".into()
     }
 
     fn title(&self) -> String {
-        "KMusic".into()
+        "Vesper".into()
     }
 
     fn icon_pixmap(&self) -> Vec<Icon> {
@@ -36,7 +36,7 @@ impl Tray for KMusicTray {
 
     fn tool_tip(&self) -> ToolTip {
         ToolTip {
-            title: "KMusic — YouTube Music".into(),
+            title: "Vesper — YouTube Music".into(),
             description: self.now_playing.clone(),
             ..Default::default()
         }

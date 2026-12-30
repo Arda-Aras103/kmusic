@@ -20,7 +20,7 @@ impl SponsorBlockClient {
     pub fn new() -> Self {
         let http = Client::builder()
             .timeout(Duration::from_secs(3))
-            .user_agent("KMusic/0.1 (Linux)")
+            .user_agent("Vesper/0.1 (Linux)")
             .build()
             .expect("failed to build sponsorblock client");
         Self {

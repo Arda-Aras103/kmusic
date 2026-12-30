@@ -5,7 +5,7 @@ use serde::Deserialize;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-const LRCLIB_USER_AGENT: &str = "KMusic/0.1 (Native Rust YouTube Music client)";
+const LRCLIB_USER_AGENT: &str = "Vesper/0.1 (Native Rust YouTube Music client)";
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

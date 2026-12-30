@@ -253,7 +253,7 @@ impl AudioCache {
         }
     }
 
-    /// Download audio stream in the background into `~/.cache/kmusic/audio/<video_id>.audio`
+    /// Download audio stream in the background into `~/.cache/vesper/audio/<video_id>.audio`
     /// using an atomic `.part` file, then enforce LRU size limit.
     pub fn download_in_background<F>(
         &self,
@@ -285,7 +285,7 @@ impl AudioCache {
 
         let cache = self.clone();
         thread::Builder::new()
-            .name(format!("kmusic-cache-dl-{video_id}"))
+            .name(format!("vesper-cache-dl-{video_id}"))
             .spawn(move || {
                 let result = cache.download_sync(&video_id, &stream_url, user_agent.as_deref());
                 if let Ok(mut guard) = cache.in_flight.lock() {
@@ -472,7 +472,7 @@ mod tests {
 
     #[test]
     fn test_lru_eviction_keeps_newest_files() {
-        let dir = std::env::temp_dir().join(format!("kmusic_cache_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vesper_cache_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let cache = AudioCache::with_dir(dir.clone());
 
@@ -505,7 +505,7 @@ mod tests {
 
     #[test]
     fn test_backfill_meta_only_updates_existing_unindexed_files() {
-        let dir = std::env::temp_dir().join(format!("kmusic_backfill_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vesper_backfill_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let cache = AudioCache::with_dir(dir.clone());
 
