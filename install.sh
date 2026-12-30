@@ -25,7 +25,12 @@ fi
 mkdir -p "$TARGET_DIR" "$BIN_DIR" "$APPS_DIR" "$ICONS_DIR" "$SYSTEMD_USER_DIR"
 
 echo "==> Building kmusic (release)..."
-CARGO_TARGET_DIR="$TARGET_DIR" cargo build --release --manifest-path "$SCRIPT_DIR/Cargo.toml"
+KMUSIC_FEATURES="${KMUSIC_FEATURES:-full}"
+if [[ -n "$KMUSIC_FEATURES" ]]; then
+  CARGO_TARGET_DIR="$TARGET_DIR" cargo build --release --manifest-path "$SCRIPT_DIR/Cargo.toml" --features "$KMUSIC_FEATURES"
+else
+  CARGO_TARGET_DIR="$TARGET_DIR" cargo build --release --manifest-path "$SCRIPT_DIR/Cargo.toml"
+fi
 
 install -m 755 "$TARGET_DIR/release/kmusic" "$BIN_DIR/kmusic"
 

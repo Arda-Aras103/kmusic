@@ -317,6 +317,7 @@ fn build_entries(snap: &SharedAppState, raw_query: &str) -> Vec<PaletteEntry> {
             ActivePage::NowPlaying,
             Some(NowPlayingTab::Played),
         ),
+        #[cfg(feature = "offline-export")]
         ("↓", "Downloads & Cache", ActivePage::Offline, None),
         ("»", "Discovery Vault", ActivePage::Vault, None),
         ("♪", "Equalizer & Audio Engine", ActivePage::Equalizer, None),

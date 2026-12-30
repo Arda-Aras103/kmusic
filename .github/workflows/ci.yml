@@ -43,11 +43,20 @@ jobs:
       - name: Cache Cargo registry & build artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Run Clippy (warnings denied)
-        run: cargo clippy --all-targets -- -D warnings
+      - name: Run Clippy (default & full, warnings denied)
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo clippy --all-targets --features full -- -D warnings
 
-      - name: Run unit tests
-        run: cargo test
+      - name: Check individual optional features
+        run: |
+          cargo check --all-targets --features shazam
+          cargo check --all-targets --features offline-export
 
-      - name: Verify release build
+      - name: Run unit tests (default & full)
+        run: |
+          cargo test
+          cargo test --features full
+
+      - name: Verify lean release build
         run: cargo build --release

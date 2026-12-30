@@ -343,8 +343,10 @@ pub fn render_search(
     ui.add_space(6.0);
 
     // Shazam system-audio recognition bar
-    render_shazam_box(ui, snap, cmd_tx, covers, query);
-    ui.add_space(8.0);
+    if cfg!(feature = "shazam") {
+        render_shazam_box(ui, snap, cmd_tx, covers, query);
+        ui.add_space(8.0);
+    }
 
     let mut trigger_search = false;
     ui.horizontal(|ui| {
@@ -692,7 +694,7 @@ pub fn render_playlist_detail(
                     }
                 }
 
-                if let Some((done, total, _)) = snap.bulk_download_progress {
+                if cfg!(feature = "offline-export") { if let Some((done, total, _)) = snap.bulk_download_progress {
                     ui.label(
                         RichText::new(format!("↓ {done}/{total}"))
                             .size(12.0)
@@ -722,7 +724,7 @@ pub fn render_playlist_detail(
                     })
                     .response
                     .on_hover_text("Download All");
-                }
+                } }
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if !playlist_filter.is_empty()
@@ -1017,7 +1019,7 @@ pub fn render_track_row(
                         ui.close_menu();
                     }
                     ui.separator();
-                    ui.menu_button("↓ Download", |ui| {
+                    if cfg!(feature = "offline-export") { ui.menu_button("↓ Download", |ui| {
                         for fmt in [
                             DownloadFormat::Opus,
                             DownloadFormat::Mp3,
@@ -1031,7 +1033,7 @@ pub fn render_track_row(
                                 ui.close_menu();
                             }
                         }
-                    });
+                    }); }
                     if ui.button("↗ Share (Copy link)").clicked() {
                         ui.ctx().copy_text(format!(
                             "https://music.youtube.com/watch?v={}",

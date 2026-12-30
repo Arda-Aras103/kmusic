@@ -4,14 +4,38 @@ mod config;
 mod controller;
 mod cookies;
 mod covers;
+#[cfg(feature = "offline-export")]
 mod downloads;
+#[cfg(not(feature = "offline-export"))]
+mod downloads {
+    use crate::models::{DownloadFormat, Track};
+    use std::path::{Path, PathBuf};
+    #[allow(dead_code)]
+    #[derive(Debug, Clone)]
+    pub struct DownloadedItem { pub path: PathBuf, pub title: String, pub artist: String, pub album: String, pub format: String, pub size_bytes: u64, pub video_id: Option<String>, pub thumbnail_url: Option<String>, pub downloaded_unix: u64 }
+    impl DownloadedItem { pub fn to_local_track(&self) -> Track { Track { video_id: format!("local:{}", self.path.display()), title: self.title.clone(), artist: self.artist.clone(), album: self.album.clone(), duration_text: String::new(), duration_secs: None, thumbnail_url: self.thumbnail_url.clone(), is_liked: false, is_disliked: false, set_video_id: None, artist_browse_id: None, album_browse_id: None } } }
+    pub fn downloads_dir() -> PathBuf { PathBuf::new() }
+    pub fn delete_downloaded_file(_: &Path) -> Result<(), String> { Err("Offline export is disabled in this build".into()) }
+    pub fn download_track_to_disk(_: &Track, _: &str, _: bool, _: Option<&str>, _: DownloadFormat) -> Result<DownloadedItem, String> { Err("Offline export is disabled in this build".into()) }
+    pub fn expected_download_path(_: &Track, _: DownloadFormat) -> PathBuf { PathBuf::new() }
+    pub fn list_downloaded_files() -> Vec<DownloadedItem> { Vec::new() }
+}
 mod fonts;
 mod innertube;
 mod lyrics;
 mod models;
 mod mpris;
 mod resolver;
+#[cfg(feature = "shazam")]
 mod shazam;
+#[cfg(not(feature = "shazam"))]
+mod shazam {
+    #[derive(Debug, Clone)]
+    pub struct ShazamMatch { pub title: String, pub artist: String, pub cover_url: Option<String> }
+    impl ShazamMatch { pub fn search_query(&self) -> String { format!("{} {}", self.artist, self.title) } }
+    pub fn is_songrec_available() -> bool { false }
+    pub fn recognize_system_audio() -> Result<ShazamMatch, String> { Err("Shazam feature is not enabled in this build (rebuild with --features shazam)".into()) }
+}
 mod sponsorblock;
 mod system_audio;
 mod theme;

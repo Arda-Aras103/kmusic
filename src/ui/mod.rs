@@ -549,6 +549,9 @@ impl eframe::App for KMusicApp {
         }
 
         let snap = self.ctrl.state.snapshot();
+        if !cfg!(feature = "offline-export") && self.page == ActivePage::Offline {
+            self.page = ActivePage::Home;
+        }
 
         // Release GPU cover textures while minimized to tray; covers reload from disk in ~10ms on restore
         if !snap.window_visible && self.was_window_visible {

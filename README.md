@@ -6,6 +6,20 @@
 
 Native Rust (`egui` / `eframe`) YouTube Music desktop client built for **Fedora Linux + KDE Plasma 6 (Wayland)** with Tokyo Night theming, in-process audio decoding, synced lyrics, MPRIS2, global KDE shortcuts, PipeWire sink awareness, and a Plasma 6 top-panel widget.
 
+## Why KMusic
+
+Most YouTube Music desktop clients embed Chromium/Electron (~450–650 MiB RAM and 100+ MB installers). KMusic renders natively with `egui` and decodes Opus streams in-process directly to PipeWire:
+
+| Metric | KMusic (`v0.1.0`, lean release) | Typical Electron / Browser Tab |
+| --- | --- | --- |
+| Live Memory (`PSS` / Private Heap) | **~91 MiB** (`~58 MiB` `Pss_Anon`) | ~450–650 MiB |
+| Stripped Linux x86_64 Binary | **12.5 MiB** | ~100–390 MiB |
+| CLI D-Bus Status Roundtrip (`hyperfine`) | **4.4 ± 0.4 ms** | — |
+| Cold CLI Startup (`--help`, `hyperfine`) | **2.3 ± 0.3 ms** | — |
+| Embedded WebView / Electron | **No** | Yes |
+
+<sub>Measured on Fedora Linux (KDE Plasma 6, Wayland) via `/proc/<pid>/smaps_rollup` with Home feed, queue, and album art loaded, and `hyperfine --warmup 3 --runs 20`.</sub>
+
 ## Screenshots
 
 ![KMusic Home and Now Playing Drawer](assets/kmusic-home.jpg)
@@ -26,9 +40,9 @@ Native Rust (`egui` / `eframe`) YouTube Music desktop client built for **Fedora 
 - **Full YouTube Music Account & Playlist Sync:**
   - Safely reads Zen Browser / Firefox `cookies.sqlite` via a read-only temp snapshot (with Brand Account `X-Goog-PageId` auto-detection) using `SAPISIDHASH`.
   - Liked Songs, Library Playlists, History, cleaned Home feed (with stale-while-revalidate instant startup), Artist pages, Search with filters & history, Radio/Autoplay, Thumbs Up/Down.
-  - Create playlists, add/remove tracks (`ACTION_REMOVE_VIDEO`), **Save Queue as Playlist**, and **Offline Downloads** (single track or **Download All** playlist/album in OPUS, MP3, or M4A to `~/Music/KMusic/`).
+  - Create playlists, add/remove tracks (`ACTION_REMOVE_VIDEO`), **Save Queue as Playlist**, and opt-in **Offline Export** (`--features offline-export`: single track or playlist/album in OPUS, MP3, or M4A to `~/Music/KMusic/`).
 - **Discovery Vault & Daily Sync:** Tracks liked, disliked, and ≥70%-listened songs in `~/.config/kmusic/vault.json` with *Fresh Discovery Mode* (hides already-seen tracks from Home & Radio), manual account sync, and a daily `systemd --user` timer (`kmusic-vault-sync.timer`).
-- **Shazam Recognition:** One-click PipeWire system-audio recognition via `songrec` or `uv` + `shazamio`, usable from the UI or globally via `Meta+Alt+S` with KDE notifications.
+- **Opt-In Shazam Recognition (`--features shazam`):** One-click PipeWire system-audio recognition via `songrec` or `uv` + `shazamio`, usable from the UI or globally via `Meta+Alt+S` with KDE notifications.
 - **Deep KDE Plasma 6 / Fedora Integration:**
   - **Full MPRIS2 (`org.mpris.MediaPlayer2.kmusic`):** Play/Pause, Next/Previous, Seek, Volume, writable `Shuffle` & `LoopStatus`, high-res local `file://` (544×544) cover art for KDE lock screen & widgets, and `OpenUri`.
   - **Global Shortcuts & D-Bus CLI (`dev.ardaaras.KMusic`):** `Meta+Shift+M` (show/hide), `Meta+Alt+L` (like + OSD), `Meta+Alt+D` (dislike + vault & skip + OSD), `Meta+Alt+S` (Shazam), plus `kmusic://` URI handler and kernel `flock` single-instance guard.
@@ -44,14 +58,15 @@ tar -xzf kmusic-v0.1.0-linux-x86_64.tar.gz
 ./kmusic
 ```
 
-Runtime dependencies (required for audio/playback):
-- **Fedora:** `sudo dnf install opus pulseaudio-libs ffmpeg yt-dlp`
-- **Ubuntu / Debian:** `sudo apt install libopus0 libpulse0 ffmpeg yt-dlp`
-- **Arch Linux:** `sudo pacman -S opus libpulse ffmpeg yt-dlp`
+Runtime dependencies (required for native in-process Opus/PipeWire playback):
+- **Fedora:** `sudo dnf install opus pulseaudio-libs`
+- **Ubuntu / Debian:** `sudo apt install libopus0 libpulse0`
+- **Arch Linux:** `sudo pacman -S opus libpulse`
 
-Optional:
-- `songrec` or `uv` (for Shazam system-audio recognition)
-- `easyeffects` (for automatic headphone EQ preset sync)
+Optional runtime dependencies:
+- `ffmpeg` and `yt-dlp` (optional fallback for HTTP 403 recovery, non-Opus streams, and `--features offline-export`)
+- `songrec` or `uv` (optional, for `--features shazam` system-audio recognition)
+- `easyeffects` (optional, for automatic headphone EQ preset sync)
 
 ## Build from Source & Full KDE Integration
 
@@ -60,17 +75,22 @@ Install build dependencies:
 ```bash
 # Fedora
 sudo dnf install rust cargo opus pulseaudio-libs-devel alsa-lib-devel \
-  wayland-devel libxkbcommon-devel mesa-libGL-devel ffmpeg yt-dlp
+  wayland-devel libxkbcommon-devel mesa-libGL-devel
 
 # Ubuntu / Debian
 sudo apt install cargo libopus-dev libpulse-dev libasound2-dev \
-  libwayland-dev libxkbcommon-dev libgl-dev ffmpeg yt-dlp
+  libwayland-dev libxkbcommon-dev libgl-dev
 
 # Arch Linux
-sudo pacman -S rust opus libpulse alsa-lib wayland libxkbcommon mesa ffmpeg yt-dlp
+sudo pacman -S rust opus libpulse alsa-lib wayland libxkbcommon mesa
 ```
 
-Then run `./install.sh`:
+Optional Cargo features (default `cargo build --release` builds the lean core player):
+- `--features shazam`: enables PipeWire system-audio Shazam recognition
+- `--features offline-export`: enables offline track/playlist export (`symphonia/mp3`, `symphonia/flac`)
+- `--features full`: enables both `shazam` and `offline-export`
+
+Then run `./install.sh` (set `KMUSIC_FEATURES=""` for a lean install; defaults to `full`):
 
 ```bash
 chmod +x install.sh uninstall.sh
@@ -116,6 +136,10 @@ Run tests & lints:
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
+
+## Disclaimer
+
+KMusic is an independent, unofficial desktop client and is not affiliated with, authorized by, endorsed by, or officially connected with Google LLC or YouTube. All product names, logos, and trademarks are the property of their respective owners.
 
 ## License
 

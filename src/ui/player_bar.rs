@@ -366,7 +366,7 @@ pub fn render_player_bar(
                                         }
                                     });
                                 }
-                                ui.menu_button("↓ Download", |ui| {
+                                if cfg!(feature = "offline-export") { ui.menu_button("↓ Download", |ui| {
                                     for fmt in [
                                         DownloadFormat::Opus,
                                         DownloadFormat::Mp3,
@@ -380,7 +380,7 @@ pub fn render_player_bar(
                                             ui.close_menu();
                                         }
                                     }
-                                });
+                                }); }
                             });
                         }
                     },

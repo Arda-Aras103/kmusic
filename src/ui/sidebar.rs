@@ -106,7 +106,7 @@ pub fn render_sidebar(
         ui.add(
             egui::Label::new(RichText::new(badge_text).size(11.5).color(TEXT_MUTED)).truncate(),
         );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        if cfg!(feature = "shazam") { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if snap.shazam_listening {
                 ui.spinner();
             } else if ui
@@ -127,7 +127,7 @@ pub fn render_sidebar(
                 *page = ActivePage::Search;
                 let _ = cmd_tx.send(AppCommand::StartShazam);
             }
-        });
+        }); }
     });
 
     ui.add_space(8.0);
@@ -165,7 +165,7 @@ pub fn render_sidebar(
     if nav_button(ui, &now_playing_label, *page == ActivePage::NowPlaying) {
         *page = ActivePage::NowPlaying;
     }
-    if nav_button(ui, "↓  Downloads", *page == ActivePage::Offline) {
+    if cfg!(feature = "offline-export") && nav_button(ui, "↓  Downloads", *page == ActivePage::Offline) {
         *page = ActivePage::Offline;
         let _ = cmd_tx.send(AppCommand::RefreshOfflineLibrary);
     }

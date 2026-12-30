@@ -515,9 +515,14 @@ pub fn call_remote_command(cmd: &str, arg: Option<&str>) -> Result<Option<String
             }))
         }
         "shazam" => {
+            #[cfg(not(feature = "shazam"))]
+            return Ok(Some("Shazam feature is not enabled in this build (rebuild with --features shazam)".into()));
+            #[cfg(feature = "shazam")]
+            {
             conn.call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "StartShazam", &())
                 .map_err(|_| "KMusic is not running".to_string())?;
             Ok(Some("Shazam listening started...".into()))
+            }
         }
         "open" => {
             let uri = arg.ok_or_else(|| "Usage: kmusic open <youtube-music-url>".to_string())?;

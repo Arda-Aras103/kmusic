@@ -116,6 +116,7 @@ pub enum DownloadFormat {
 }
 
 impl DownloadFormat {
+    #[cfg(feature = "offline-export")]
     pub fn ext(self) -> &'static str {
         match self {
             Self::Opus => "opus",
