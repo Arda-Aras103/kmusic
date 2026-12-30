@@ -398,12 +398,14 @@ var wins = workspace.windowList();
 for (var i = 0; i < wins.length; i++) {
     var w = wins[i];
     if (String(w.resourceClass).toLowerCase() === "vesper") {
+        w.keepBelow = false;
         w.skipTaskbar = false;
         w.skipSwitcher = false;
         w.minimized = false;
         if (workspace.currentDesktop) {
             w.desktops = [workspace.currentDesktop];
         }
+        workspace.raiseWindow(w);
         workspace.activeWindow = w;
     }
 }
@@ -422,17 +424,19 @@ for (var i = 0; i < wins.length; i++) {
                 if (w.desktops[d] === workspace.currentDesktop) { onCur = true; break; }
             }
         }
-        if (!w.minimized && !w.skipTaskbar && onCur && workspace.activeWindow === w) {
+        if (!w.minimized && !w.skipTaskbar && !w.keepBelow && onCur && workspace.activeWindow === w) {
             w.minimized = true;
             w.skipTaskbar = true;
             w.skipSwitcher = true;
         } else {
+            w.keepBelow = false;
             w.skipTaskbar = false;
             w.skipSwitcher = false;
             w.minimized = false;
             if (workspace.currentDesktop) {
                 w.desktops = [workspace.currentDesktop];
             }
+            workspace.raiseWindow(w);
             workspace.activeWindow = w;
         }
     }
