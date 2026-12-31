@@ -1462,8 +1462,8 @@ impl Controller {
             ExternalControl::StartShazam => {
                 self.shazam_notify_desktop = true;
                 crate::system_audio::show_desktop_notification(
-                    "Vesper Shazam",
-                    "Listening to system audio (~6s)...",
+                    "Vesper Track ID",
+                    "Listening to system audio (~8s)...",
                     "audio-input-microphone",
                 );
                 self.handle_command(AppCommand::StartShazam);

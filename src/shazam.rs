@@ -76,8 +76,8 @@ pub fn is_songrec_available() -> bool {
     find_songrec_backend().is_some()
 }
 
-/// Captures 6.5 seconds from the PipeWire/PulseAudio default output monitor (system audio)
-/// and recognizes the playing track via SongRec (native binary or Flatpak).
+/// Captures 8.5 seconds from the PipeWire/PulseAudio default output monitor (system audio)
+/// and recognizes the playing track via SongRec (native binary/Flatpak) or uv+shazamio.
 pub fn recognize_system_audio() -> Result<ShazamMatch, String> {
     let backend = find_songrec_backend().ok_or_else(|| {
         "No audio recognizer found (install songrec or uv)".to_string()
@@ -105,7 +105,7 @@ pub fn recognize_system_audio() -> Result<ShazamMatch, String> {
             "-i",
             &monitor,
             "-t",
-            "6.5",
+            "8.5",
             "-ac",
             "1",
             "-ar",
@@ -153,7 +153,7 @@ pub fn recognize_system_audio() -> Result<ShazamMatch, String> {
                 "shazamio",
                 "python3",
                 "-c",
-                "import asyncio,json,sys; from shazamio import Shazam; print(json.dumps(asyncio.run(Shazam().recognize(sys.argv[1]))))",
+                "import asyncio,json,sys; from shazamio import Shazam; print(json.dumps(asyncio.run(Shazam(segment_duration_seconds=8).recognize(sys.argv[1]))))",
             ])
             .arg(&cache_tmp);
             c
@@ -193,8 +193,8 @@ fn detect_default_monitor() -> String {
 }
 
 fn parse_songrec_json(raw: &str) -> Result<ShazamMatch, String> {
-    let val: Value =
-        serde_json::from_str(raw).map_err(|_| "Failed to parse Shazam response".to_string())?;
+    let val: Value = serde_json::from_str(raw)
+        .map_err(|_| "Failed to parse track recognition response".to_string())?;
     let track = val.get("track").ok_or_else(|| {
         "No song match found. Make sure audio is playing and try again.".to_string()
     })?;
