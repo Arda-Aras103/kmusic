@@ -291,6 +291,11 @@ impl SharedAppState {
         }
     }
 
+    fn sync_track_rating(&self, track: &mut Track) {
+        track.is_liked = self.liked_ids.contains(&track.video_id);
+        track.is_disliked = self.disliked_ids.contains(&track.video_id);
+    }
+
     fn apply_restored_session(&mut self, session: PlaybackSessionState, audio_cache: &AudioCache) {
         self.played_history = session.played_history;
         let mut queue = session.queue;
@@ -300,9 +305,7 @@ impl SharedAppState {
             .or(session.current_track);
 
         if let Some(mut track) = restored_track {
-            if self.liked_ids.contains(&track.video_id) {
-                track.is_liked = true;
-            }
+            self.sync_track_rating(&mut track);
             if queue.is_empty() {
                 queue.push(track.clone());
                 queue_index = Some(0);
@@ -1137,8 +1140,12 @@ impl Controller {
             .state
             .read()
             .map(|s| {
+                let mut pb = s.playback.clone();
+                if let Some(ref mut ct) = pb.current_track {
+                    s.sync_track_rating(ct);
+                }
                 (
-                    s.playback.clone(),
+                    pb,
                     s.config.auto_easyeffects_preset,
                     s.config.easyeffects_sink_rules.clone(),
                 )
@@ -1434,18 +1441,20 @@ impl Controller {
                 }
             }
             ExternalControl::DislikeCurrent => {
-                let cur = self
-                    .state
-                    .read()
-                    .ok()
-                    .and_then(|s| s.playback.current_track.clone());
-                if let Some(track) = cur {
+                let info = self.state.read().ok().and_then(|s| {
+                    let t = s.playback.current_track.clone()?;
+                    let currently_disliked = s.disliked_ids.contains(&t.video_id);
+                    Some((t, currently_disliked))
+                });
+                if let Some((track, currently_disliked)) = info {
                     let title = track.title.clone();
                     self.handle_command(AppCommand::ToggleDislike(track));
-                    crate::system_audio::show_kde_osd(
-                        "dialog-cancel",
-                        &format!("Disliked & skipped: {title}"),
-                    );
+                    let msg = if currently_disliked {
+                        format!("Removed dislike: {title}")
+                    } else {
+                        format!("Disliked & skipped: {title}")
+                    };
+                    crate::system_audio::show_kde_osd("dialog-cancel", &msg);
                 } else {
                     crate::system_audio::show_kde_osd("audio-volume-muted", "No track playing");
                 }
@@ -3044,9 +3053,7 @@ impl Controller {
             }
             s.queue_index = Some(idx);
             let mut t = s.queue[idx].clone();
-            if s.liked_ids.contains(&t.video_id) {
-                t.is_liked = true;
-            }
+            s.sync_track_rating(&mut t);
             let dur = t.duration_secs.unwrap_or(0) as f64;
             let clamped_start = if dur > 0.0 { start.min(dur) } else { start };
             s.playback.current_track = Some(t.clone());
@@ -4283,5 +4290,31 @@ mod tests {
         assert_eq!(ids, vec!["b", "a", "c", "d"]);
         assert_eq!(state.queue_index, Some(1));
         assert_eq!(state.queue[state.queue_index.unwrap()].video_id, "a");
+    }
+
+    #[test]
+    fn test_sync_track_rating_preserves_and_clears_like_and_dislike() {
+        let mut state = SharedAppState::new(AppConfig::default(), "test".into(), true);
+        let mut track = sample_track("vid1", 180);
+        track.is_liked = true;
+        track.is_disliked = false;
+
+        // Disliked set overrides stale queue flags when switching back to the track
+        state.disliked_ids.insert("vid1".into());
+        state.sync_track_rating(&mut track);
+        assert!(!track.is_liked);
+        assert!(track.is_disliked);
+
+        // Removing dislike clears the flag instead of keeping stale true
+        state.disliked_ids.remove("vid1");
+        state.sync_track_rating(&mut track);
+        assert!(!track.is_liked);
+        assert!(!track.is_disliked);
+
+        // Liked set restores is_liked
+        state.liked_ids.insert("vid1".into());
+        state.sync_track_rating(&mut track);
+        assert!(track.is_liked);
+        assert!(!track.is_disliked);
     }
 }
