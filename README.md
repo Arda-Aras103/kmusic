@@ -54,10 +54,10 @@ flowchart LR
   - Liked Songs, Library Playlists, History, cleaned Home feed (with stale-while-revalidate instant startup), Artist pages, Search with filters & history, Radio/Autoplay, Thumbs Up/Down.
   - Create playlists, add/remove tracks (`ACTION_REMOVE_VIDEO`), **Save Queue as Playlist**, and opt-in **Offline Export** (`--features offline-export`: single track or playlist/album in OPUS, MP3, or M4A to `~/Music/Vesper/`).
 - **Discovery Vault & Daily Sync:** Tracks liked, disliked, and ≥70%-listened songs in `~/.config/vesper/vault.json` with *Fresh Discovery Mode* (hides already-seen tracks from Home & Radio), manual account sync, and a daily `systemd --user` timer (`vesper-vault-sync.timer`).
-- **Opt-In Shazam Recognition (`--features shazam`):** One-click PipeWire system-audio recognition via `songrec` or `uv` + `shazamio`, usable from the UI or globally via `Meta+Alt+S` with KDE notifications.
+- **Opt-In Track ID (`--features track-id`):** One-click PipeWire system-audio identification via `songrec` or `uv`, usable from the UI or globally via `Meta+Alt+S` with KDE notifications.
 - **Deep KDE Plasma 6 / Fedora Integration:**
   - **Full MPRIS2 (`org.mpris.MediaPlayer2.vesper`):** Play/Pause, Next/Previous, Seek, Volume, writable `Shuffle` & `LoopStatus`, high-res local `file://` (544×544) cover art for KDE lock screen & widgets, and `OpenUri`.
-  - **Global Shortcuts & D-Bus CLI (`dev.ardaaras.Vesper`):** `Meta+Shift+M` (show/hide), `Meta+Alt+L` (like + OSD), `Meta+Alt+D` (dislike + vault & skip + OSD), `Meta+Alt+S` (Shazam), plus `vesper://` URI handler and kernel `flock` single-instance guard.
+  - **Global Shortcuts & D-Bus CLI (`dev.ardaaras.Vesper`):** `Meta+Shift+M` (show/hide), `Meta+Alt+L` (like + OSD), `Meta+Alt+D` (dislike + vault & skip + OSD), `Meta+Alt+S` (Identify system audio), plus `vesper://` URI handler and kernel `flock` single-instance guard.
   - **Plasma 6 Top-Panel Widget (`org.kde.plasma.vesper`):** Compact Tokyo Night mini Now-Playing pill (`♪ Track — Artist` + `⏮ ⏯ ⏭ 👍 👎`).
   - **PipeWire Sink Awareness:** Auto-pauses when Bluetooth/headphones disconnect to laptop speakers and supports customizable **headphone → EasyEffects preset** rules in Settings.
 
@@ -77,7 +77,7 @@ Runtime dependencies (required for native in-process Opus/PipeWire playback):
 
 Optional runtime dependencies:
 - `ffmpeg` and `yt-dlp` (optional fallback for HTTP 403 recovery, non-Opus streams, and `--features offline-export`)
-- `songrec` or `uv` (optional, for `--features shazam` system-audio recognition)
+- `songrec` or `uv` (optional, for `--features track-id` system-audio identification)
 - `easyeffects` (optional, for automatic headphone EQ preset sync)
 
 ## Build from Source & Full KDE Integration
@@ -98,9 +98,9 @@ sudo pacman -S rust opus libpulse alsa-lib wayland libxkbcommon mesa
 ```
 
 Optional Cargo features (default `cargo build --release` builds the lean core player):
-- `--features shazam`: enables PipeWire system-audio Shazam recognition
+- `--features track-id`: enables PipeWire system-audio identification
 - `--features offline-export`: enables offline track/playlist export (`symphonia/mp3`, `symphonia/flac`)
-- `--features full`: enables both `shazam` and `offline-export`
+- `--features full`: enables both `track-id` and `offline-export`
 
 Then run `./install.sh` (set `VESPER_FEATURES=""` for a lean install; defaults to `full`):
 
@@ -136,7 +136,7 @@ Clean uninstall (add `--purge` to also delete `~/.config/vesper` and `~/.cache/v
 
 ```bash
 vesper status [--json]      # Inspect active playback state
-vesper toggle | play-pause | next | prev | like | dislike | shazam | quit
+vesper toggle | play-pause | next | prev | like | dislike | identify | quit
 vesper open <yt-music-url>  # Open track or playlist in running instance
 vesper --sync-vault         # Sync liked/disliked tracks into Discovery Vault
 vesper --smoke-test         # Headless auth, Home, stream resolve & Opus decode check

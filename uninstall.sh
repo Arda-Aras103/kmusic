@@ -16,7 +16,7 @@ rm -f "$SYSTEMD_USER_DIR/vesper-vault-sync.timer" "$SYSTEMD_USER_DIR/vesper-vaul
 command -v systemctl >/dev/null 2>&1 && systemctl --user daemon-reload >/dev/null 2>&1 || true
 
 # 2. Unregister & remove KDE global shortcuts
-for sc in vesper-toggle.desktop vesper-like.desktop vesper-dislike.desktop vesper-shazam.desktop; do
+for sc in vesper-toggle.desktop vesper-like.desktop vesper-dislike.desktop vesper-identify.desktop vesper-shazam.desktop; do
   command -v busctl >/dev/null 2>&1 && \
     busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss "$sc" "_launch" >/dev/null 2>&1 || true
   command -v kwriteconfig6 >/dev/null 2>&1 && \

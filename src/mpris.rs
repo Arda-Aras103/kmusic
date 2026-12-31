@@ -32,7 +32,7 @@ pub enum ExternalControl {
     ToggleWindow,
     LikeCurrent,
     DislikeCurrent,
-    StartShazam,
+    StartTrackId,
     OpenUri(String),
     SinkDisconnectedToSpeaker,
     ActiveSinkChanged(String),
@@ -274,7 +274,7 @@ impl MediaPlayer2Player {
 }
 
 /// Custom D-Bus control interface (`dev.ardaaras.Vesper` at `/dev/ardaaras/Vesper`)
-/// powering global KDE shortcuts, CLI control (`vesper like/dislike/shazam/toggle/status`),
+/// powering global KDE shortcuts, CLI control (`vesper like/dislike/identify/toggle/status`),
 /// and the Plasma 6 top-panel mini widget.
 struct VesperControl {
     state: Arc<RwLock<PlaybackSnapshot>>,
@@ -321,8 +321,8 @@ impl VesperControl {
             .unwrap_or_default()
     }
 
-    fn start_shazam(&self) {
-        let _ = self.control_tx.send(ExternalControl::StartShazam);
+    fn identify_track(&self) {
+        let _ = self.control_tx.send(ExternalControl::StartTrackId);
     }
 
     fn open_uri(&self, uri: String) {
@@ -514,14 +514,14 @@ pub fn call_remote_command(cmd: &str, arg: Option<&str>) -> Result<Option<String
                 format!("Disliked & skipped: {title}")
             }))
         }
-        "shazam" => {
-            #[cfg(not(feature = "shazam"))]
-            return Ok(Some("Shazam feature is not enabled in this build (rebuild with --features shazam)".into()));
-            #[cfg(feature = "shazam")]
+        "identify" | "track-id" | "shazam" => {
+            #[cfg(not(feature = "track-id"))]
+            return Ok(Some("Track ID feature is not enabled in this build (rebuild with --features track-id)".into()));
+            #[cfg(feature = "track-id")]
             {
-            conn.call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "StartShazam", &())
+            conn.call_method(Some(BUS_NAME), CONTROL_PATH, Some(CONTROL_IFACE), "IdentifyTrack", &())
                 .map_err(|_| "Vesper is not running".to_string())?;
-            Ok(Some("Shazam listening started...".into()))
+            Ok(Some("Track ID listening started...".into()))
             }
         }
         "open" => {

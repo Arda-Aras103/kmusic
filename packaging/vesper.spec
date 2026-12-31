@@ -52,6 +52,6 @@ cp -a kde/org.kde.plasma.vesper/. %{buildroot}%{_datadir}/plasma/plasmoids/org.k
 
 %changelog
 * Wed Dec 30 2026 Arda Aras Cavdur <cavduraras103@gmail.com> - 0.1.1-1
-- Lean default release with opt-in shazam and offline-export Cargo features
+- Lean default release with opt-in track-id and offline-export Cargo features
 - Trimmed unused symphonia codecs and added Fedora/Wayland benchmarks
 - Added COPR offline vendored SRPM build and Plasma 6 widget packaging

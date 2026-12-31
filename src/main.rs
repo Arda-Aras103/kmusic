@@ -26,15 +26,15 @@ mod lyrics;
 mod models;
 mod mpris;
 mod resolver;
-#[cfg(feature = "shazam")]
-mod shazam;
-#[cfg(not(feature = "shazam"))]
-mod shazam {
+#[cfg(feature = "track-id")]
+mod track_id;
+#[cfg(not(feature = "track-id"))]
+mod track_id {
     #[derive(Debug, Clone)]
-    pub struct ShazamMatch { pub title: String, pub artist: String, pub cover_url: Option<String> }
-    impl ShazamMatch { pub fn search_query(&self) -> String { format!("{} {}", self.artist, self.title) } }
+    pub struct TrackIdMatch { pub title: String, pub artist: String, pub cover_url: Option<String> }
+    impl TrackIdMatch { pub fn search_query(&self) -> String { format!("{} {}", self.artist, self.title) } }
     pub fn is_songrec_available() -> bool { false }
-    pub fn recognize_system_audio() -> Result<ShazamMatch, String> { Err("Shazam feature is not enabled in this build (rebuild with --features shazam)".into()) }
+    pub fn recognize_system_audio() -> Result<TrackIdMatch, String> { Err("Track ID feature is not enabled in this build (rebuild with --features track-id)".into()) }
 }
 mod sponsorblock;
 mod system_audio;
@@ -55,7 +55,7 @@ fn print_cli_help() {
            vesper next | prev         Skip to next / previous track\n\
            vesper like                Like/unlike current track (+ KDE OSD)\n\
            vesper dislike             Dislike current track, vault & skip (+ KDE OSD)\n\
-           vesper shazam              Recognize system audio via Shazam (+ notification)\n\
+           vesper identify            Identify system audio (+ notification)\n\
            vesper status [--json]     Print current playback state\n\
            vesper open <url>          Open YouTube Music track/playlist URL in Vesper\n\
            vesper quit                Gracefully quit running Vesper instance\n\
@@ -120,7 +120,7 @@ fn main() -> eframe::Result<()> {
                 }
                 return Ok(());
             }
-            "like" | "dislike" | "shazam" | "play-pause" | "playpause" | "next" | "prev"
+            "like" | "dislike" | "identify" | "track-id" | "shazam" | "play-pause" | "playpause" | "next" | "prev"
             | "previous" | "show" | "raise" | "open" | "quit" => {
                 let arg = args.get(1).map(|s| s.as_str());
                 match mpris::call_remote_command(cmd, arg) {
@@ -128,7 +128,7 @@ fn main() -> eframe::Result<()> {
                     Ok(None) => {}
                     Err(e) => {
                         eprintln!("{e}");
-                        if matches!(cmd, "like" | "dislike" | "shazam") {
+                        if matches!(cmd, "like" | "dislike" | "identify" | "track-id" | "shazam") {
                             system_audio::show_kde_osd(
                                 "audio-volume-muted",
                                 "Vesper is not running",

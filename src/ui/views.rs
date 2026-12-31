@@ -6,7 +6,7 @@ use crate::models::{
 use crate::theme::{
     ACCENT, ACCENT_PURPLE, ACTIVE, BORDER, CARD, GREEN, RED, SURFACE, TEXT, TEXT_DIM, TEXT_MUTED,
 };
-use crate::ui::extra_views::render_shazam_box;
+use crate::ui::extra_views::render_track_id_box;
 use crate::ui::icons::{thumb_down_button, thumb_up_button};
 use crate::ui::{ActivePage, NowPlayingTab};
 use crossbeam_channel::Sender;
@@ -342,9 +342,9 @@ pub fn render_search(
     ui.label(RichText::new("Search").size(22.0).strong().color(TEXT));
     ui.add_space(6.0);
 
-    // Shazam system-audio recognition bar
-    if cfg!(feature = "shazam") {
-        render_shazam_box(ui, snap, cmd_tx, covers, query);
+    // Track ID system-audio recognition bar
+    if cfg!(feature = "track-id") {
+        render_track_id_box(ui, snap, cmd_tx, covers, query);
         ui.add_space(8.0);
     }
 
@@ -2311,7 +2311,7 @@ pub fn render_settings(
                     ("Meta+Shift+M", "Global: Show / hide Vesper window"),
                     ("Meta+Alt+L", "Global: Like / unlike current track (+ OSD)"),
                     ("Meta+Alt+D", "Global: Dislike, vault & skip track (+ OSD)"),
-                    ("Meta+Alt+S", "Global: Shazam system audio (+ notification)"),
+                    ("Meta+Alt+S", "Global: Identify system audio (+ notification)"),
                 ];
                 for (k, desc) in rows {
                     ui.horizontal(|ui| {

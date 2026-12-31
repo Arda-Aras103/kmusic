@@ -353,7 +353,7 @@ pub fn show_kde_osd(icon: &str, text: &str) {
     });
 }
 
-/// Shows a standard KDE desktop notification (great for Shazam results or longer feedback).
+/// Shows a standard KDE desktop notification (great for Track ID results or longer feedback).
 pub fn show_desktop_notification(title: &str, body: &str, icon: &str) {
     let title = title.to_string();
     let body = body.to_string();

@@ -6,13 +6,13 @@ use std::process::{Command, Stdio};
 const SONGREC_FLATPAK_ID: &str = "re.fossplant.songrec";
 
 #[derive(Debug, Clone)]
-pub struct ShazamMatch {
+pub struct TrackIdMatch {
     pub title: String,
     pub artist: String,
     pub cover_url: Option<String>,
 }
 
-impl ShazamMatch {
+impl TrackIdMatch {
     pub fn search_query(&self) -> String {
         if self.artist.is_empty() {
             self.title.clone()
@@ -25,7 +25,7 @@ impl ShazamMatch {
 enum SongRecBackend {
     Native(PathBuf),
     Flatpak,
-    UvShazamio(PathBuf),
+    UvRecognizer(PathBuf),
 }
 
 fn find_songrec_backend() -> Option<SongRecBackend> {
@@ -66,7 +66,7 @@ fn find_songrec_backend() -> Option<SongRecBackend> {
     ];
     for uv in uv_candidates {
         if uv.is_file() {
-            return Some(SongRecBackend::UvShazamio(uv));
+            return Some(SongRecBackend::UvRecognizer(uv));
         }
     }
     None
@@ -77,15 +77,15 @@ pub fn is_songrec_available() -> bool {
 }
 
 /// Captures 8.5 seconds from the PipeWire/PulseAudio default output monitor (system audio)
-/// and recognizes the playing track via SongRec (native binary/Flatpak) or uv+shazamio.
-pub fn recognize_system_audio() -> Result<ShazamMatch, String> {
+/// and recognizes the playing track via SongRec (native binary/Flatpak) or uv with the Python recognizer.
+pub fn recognize_system_audio() -> Result<TrackIdMatch, String> {
     let backend = find_songrec_backend().ok_or_else(|| {
         "No audio recognizer found (install songrec or uv)".to_string()
     })?;
 
     let monitor = detect_default_monitor();
     let cache_tmp = crate::config::cache_dir().join(format!(
-        "shazam_{}_{}.wav",
+        "track_id_{}_{}.wav",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -144,7 +144,7 @@ pub fn recognize_system_audio() -> Result<ShazamMatch, String> {
             .arg(&cache_tmp);
             c
         }
-        SongRecBackend::UvShazamio(uv_bin) => {
+        SongRecBackend::UvRecognizer(uv_bin) => {
             let mut c = Command::new(uv_bin);
             c.args([
                 "run",
@@ -192,7 +192,7 @@ fn detect_default_monitor() -> String {
     "@DEFAULT_MONITOR@".into()
 }
 
-fn parse_songrec_json(raw: &str) -> Result<ShazamMatch, String> {
+fn parse_songrec_json(raw: &str) -> Result<TrackIdMatch, String> {
     let val: Value = serde_json::from_str(raw)
         .map_err(|_| "Failed to parse track recognition response".to_string())?;
     let track = val.get("track").ok_or_else(|| {
@@ -220,7 +220,7 @@ fn parse_songrec_json(raw: &str) -> Result<ShazamMatch, String> {
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
 
-    Ok(ShazamMatch {
+    Ok(TrackIdMatch {
         title,
         artist,
         cover_url,

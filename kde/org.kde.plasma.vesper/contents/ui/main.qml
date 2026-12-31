@@ -279,8 +279,8 @@ PlasmoidItem {
                 iconName: "audio-input-microphone"
                 fgColor: root.colCyan
                 hoverFg: root.colAccent
-                tip: "Shazam system audio (Meta+Alt+S)"
-                onClicked: root.runAction("shazam")
+                tip: "Identify system audio (Meta+Alt+S)"
+                onClicked: root.runAction("identify")
             }
         }
     }
@@ -367,8 +367,8 @@ PlasmoidItem {
                 PanelBtn {
                     iconName: "audio-input-microphone"
                     fgColor: root.colCyan
-                    tip: "Shazam"
-                    onClicked: root.runAction("shazam")
+                    tip: "Identify track"
+                    onClicked: root.runAction("identify")
                 }
             }
         }

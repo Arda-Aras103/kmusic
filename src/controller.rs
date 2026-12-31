@@ -19,7 +19,7 @@ use crate::models::{
 };
 use crate::mpris::{spawn_mpris_server, ExternalControl, MprisEvent};
 use crate::resolver::{compute_loudness_gain, ResolvedStream, StreamResolver};
-use crate::shazam::{is_songrec_available, recognize_system_audio, ShazamMatch};
+use crate::track_id::{is_songrec_available, recognize_system_audio, TrackIdMatch};
 use crate::sponsorblock::{SkipSegment, SponsorBlockClient};
 use crossbeam_channel::{select, tick, unbounded, Receiver, Sender};
 use eframe::egui;
@@ -130,8 +130,8 @@ pub enum AppCommand {
         bands_db: [f32; 10],
     },
     ApplyEasyEffectsPreset(String),
-    StartShazam,
-    ClearShazam,
+    StartTrackId,
+    ClearTrackId,
     LoadLyrics(String),
     RefreshLyrics(String),
     ReloadAuth {
@@ -194,9 +194,9 @@ pub struct SharedAppState {
     pub vault_syncing: bool,
 
     pub easyeffects_presets: Vec<String>,
-    pub shazam_available: bool,
-    pub shazam_listening: bool,
-    pub shazam_result: Option<ShazamMatch>,
+    pub track_id_available: bool,
+    pub track_id_listening: bool,
+    pub track_id_result: Option<TrackIdMatch>,
 
     pub status_toast: Option<String>,
     pub error_toast: Option<String>,
@@ -256,9 +256,9 @@ impl SharedAppState {
             vault: Arc::new(DiscoveryVault::default()),
             vault_syncing: false,
             easyeffects_presets: list_easyeffects_presets(),
-            shazam_available: is_songrec_available(),
-            shazam_listening: false,
-            shazam_result: None,
+            track_id_available: is_songrec_available(),
+            track_id_listening: false,
+            track_id_result: None,
             status_toast: None,
             error_toast: None,
             window_visible: true,
@@ -817,7 +817,7 @@ enum WorkerResult {
         label: String,
         finished: bool,
     },
-    ShazamFinished(Result<ShazamMatch, String>),
+    TrackIdFinished(Result<TrackIdMatch, String>),
     VaultSynced(Result<(Vec<Track>, Vec<Track>), String>),
 }
 
@@ -986,7 +986,7 @@ pub fn start_controller(
                 skipped_segment_indices: HashSet::new(),
                 listened_logged_vid: None,
                 retry_state: None,
-                shazam_notify_desktop: false,
+                track_id_notify_desktop: false,
                 was_playing_last_sync: false,
             };
 
@@ -1040,8 +1040,8 @@ struct Controller {
     /// Tracks automatic 2-stage stream error recovery: `(video_id, stage)`
     /// stage 1 = rotated verified VISIONOS visitorData, stage 2 = yt-dlp fallback.
     retry_state: Option<(String, u8)>,
-    /// Whether the active Shazam recognition was triggered externally (shortcut/CLI).
-    shazam_notify_desktop: bool,
+    /// Whether the active Track ID recognition was triggered externally (shortcut/CLI).
+    track_id_notify_desktop: bool,
     /// Tracks playback transitions so auto-EasyEffects preset sync runs on play start without spamming.
     was_playing_last_sync: bool,
 }
@@ -1459,14 +1459,14 @@ impl Controller {
                     crate::system_audio::show_kde_osd("audio-volume-muted", "No track playing");
                 }
             }
-            ExternalControl::StartShazam => {
-                self.shazam_notify_desktop = true;
+            ExternalControl::StartTrackId => {
+                self.track_id_notify_desktop = true;
                 crate::system_audio::show_desktop_notification(
                     "Vesper Track ID",
                     "Listening to system audio (~8s)...",
                     "audio-input-microphone",
                 );
-                self.handle_command(AppCommand::StartShazam);
+                self.handle_command(AppCommand::StartTrackId);
             }
             ExternalControl::OpenUri(uri) => {
                 if let Some(vid) = extract_youtube_video_id(&uri) {
@@ -2814,11 +2814,11 @@ impl Controller {
                 }
                 self.request_ui_repaint();
             }
-            AppCommand::StartShazam => {
+            AppCommand::StartTrackId => {
                 let already = self
                     .state
                     .read()
-                    .map(|s| s.shazam_listening)
+                    .map(|s| s.track_id_listening)
                     .unwrap_or(false);
                 if already {
                     return;
@@ -2826,15 +2826,15 @@ impl Controller {
                 let avail = is_songrec_available();
                 let mut bail_unavail = false;
                 if let Ok(mut s) = self.state.write() {
-                    s.shazam_available = avail;
+                    s.track_id_available = avail;
                     if !avail {
                         s.error_toast = Some(
-                            "Shazam recognizer not available (install songrec or uv)".into(),
+                            "Track recognizer not available (install songrec or uv)".into(),
                         );
                         bail_unavail = true;
                     } else {
-                        s.shazam_listening = true;
-                        s.shazam_result = None;
+                        s.track_id_listening = true;
+                        s.track_id_result = None;
                         s.error_toast = None;
                         s.status_toast = Some("Listening to system audio (~6s)...".into());
                     }
@@ -2845,16 +2845,16 @@ impl Controller {
                 }
                 let tx = self.worker_tx.clone();
                 thread::Builder::new()
-                    .name("vesper-shazam".into())
+                    .name("vesper-track-id".into())
                     .spawn(move || {
                         let res = recognize_system_audio();
-                        let _ = tx.send(WorkerResult::ShazamFinished(res));
+                        let _ = tx.send(WorkerResult::TrackIdFinished(res));
                     })
                     .ok();
             }
-            AppCommand::ClearShazam => {
+            AppCommand::ClearTrackId => {
                 if let Ok(mut s) = self.state.write() {
-                    s.shazam_result = None;
+                    s.track_id_result = None;
                 }
                 self.request_ui_repaint();
             }
@@ -3875,31 +3875,31 @@ impl Controller {
                 }
                 self.request_ui_repaint();
             }
-            WorkerResult::ShazamFinished(res) => {
-                let notify_desktop = self.shazam_notify_desktop;
-                self.shazam_notify_desktop = false;
+            WorkerResult::TrackIdFinished(res) => {
+                let notify_desktop = self.track_id_notify_desktop;
+                self.track_id_notify_desktop = false;
                 let mut desktop_msg: Option<(String, String, &'static str)> = None;
                 let auto_search_query = if let Ok(mut s) = self.state.write() {
-                    s.shazam_listening = false;
+                    s.track_id_listening = false;
                     match res {
                         Ok(m) => {
                             let q = m.search_query();
                             let body = format!("{} — {}", m.title, m.artist);
-                            s.status_toast = Some(format!("Shazam match: {body}"));
+                            s.status_toast = Some(format!("Track ID match: {body}"));
                             if notify_desktop {
                                 desktop_msg = Some((
-                                    "Shazam Match".into(),
+                                    "Vesper Track ID".into(),
                                     body,
                                     "audio-x-generic",
                                 ));
                             }
-                            s.shazam_result = Some(m);
+                            s.track_id_result = Some(m);
                             Some(q)
                         }
                         Err(e) => {
                             if notify_desktop {
                                 desktop_msg = Some((
-                                    "Shazam — No Match".into(),
+                                    "Vesper Track ID — No Match".into(),
                                     e.clone(),
                                     "dialog-information",
                                 ));

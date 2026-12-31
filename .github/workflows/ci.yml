@@ -55,7 +55,7 @@ jobs:
 
       - name: Check individual optional features
         run: |
-          cargo check --all-targets --features shazam
+          cargo check --all-targets --features track-id
           cargo check --all-targets --features offline-export
 
       - name: Run unit tests (default & full)

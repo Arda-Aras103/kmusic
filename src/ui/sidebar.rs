@@ -86,7 +86,7 @@ pub fn render_sidebar(
     });
     ui.add_space(4.0);
 
-    // Account Status Badge + 1-click Shazam trigger
+    // Account Status Badge + 1-click Track ID trigger
     let active_channel = snap
         .accounts
         .iter()
@@ -106,13 +106,13 @@ pub fn render_sidebar(
         ui.add(
             egui::Label::new(RichText::new(badge_text).size(11.5).color(TEXT_MUTED)).truncate(),
         );
-        if cfg!(feature = "shazam") { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if snap.shazam_listening {
+        if cfg!(feature = "track-id") { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if snap.track_id_listening {
                 ui.spinner();
             } else if ui
                 .add(
                     egui::Button::new(
-                        RichText::new("Shazam")
+                        RichText::new("Track ID")
                             .size(10.0)
                             .strong()
                             .color(ACCENT_PURPLE),
@@ -125,7 +125,7 @@ pub fn render_sidebar(
                 .clicked()
             {
                 *page = ActivePage::Search;
-                let _ = cmd_tx.send(AppCommand::StartShazam);
+                let _ = cmd_tx.send(AppCommand::StartTrackId);
             }
         }); }
     });

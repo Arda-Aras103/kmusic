@@ -1245,9 +1245,9 @@ pub fn render_equalizer(
         });
 }
 
-// --- SHAZAM BANNER (shown inside Search view) ---
+// --- TRACK ID BANNER (shown inside Search view) ---
 
-pub fn render_shazam_box(
+pub fn render_track_id_box(
     ui: &mut egui::Ui,
     snap: &SharedAppState,
     cmd_tx: &Sender<AppCommand>,
@@ -1261,7 +1261,7 @@ pub fn render_shazam_box(
         .inner_margin(egui::Margin::symmetric(12.0, 8.0))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                if snap.shazam_listening {
+                if snap.track_id_listening {
                     ui.spinner();
                     ui.label(
                         RichText::new("Listening to system audio (~6.5s)... Keep the music playing.")
@@ -1270,7 +1270,7 @@ pub fn render_shazam_box(
                     );
                 } else {
                     let btn = egui::Button::new(
-                        RichText::new("♪ Identify System Audio (Shazam)")
+                        RichText::new("♪ Identify System Audio")
                             .size(12.5)
                             .strong()
                             .color(SURFACE),
@@ -1281,9 +1281,9 @@ pub fn render_shazam_box(
                         .on_hover_text("Recognize audio playing on your PipeWire output and search it on YouTube Music")
                         .clicked()
                     {
-                        let _ = cmd_tx.send(AppCommand::StartShazam);
+                        let _ = cmd_tx.send(AppCommand::StartTrackId);
                     }
-                    if !snap.shazam_available {
+                    if !snap.track_id_available {
                         ui.label(
                             RichText::new("(recognizer unavailable)")
                                 .size(11.0)
@@ -1292,7 +1292,7 @@ pub fn render_shazam_box(
                     }
                 }
 
-                if let Some(ref m) = snap.shazam_result {
+                if let Some(ref m) = snap.track_id_result {
                     ui.add_space(10.0);
                     if let Some(ref url) = m.cover_url {
                         if let Some(tex) = covers.get(url) {
@@ -1318,7 +1318,7 @@ pub fn render_shazam_box(
                         });
                     }
                     if ui.small_button("✕").clicked() {
-                        let _ = cmd_tx.send(AppCommand::ClearShazam);
+                        let _ = cmd_tx.send(AppCommand::ClearTrackId);
                     }
                 }
             });

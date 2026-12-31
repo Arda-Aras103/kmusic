@@ -88,11 +88,12 @@ EOF
 }
 
 echo "==> Installing KDE Plasma global shortcuts..."
+rm -f "$APPS_DIR/vesper-shazam.desktop"
 # Qt::META=0x10000000, SHIFT=0x02000000, ALT=0x08000000
 install_kde_shortcut "vesper-toggle.desktop"  "Vesper: Show/Hide Window"     "$BIN_DIR/vesper toggle"  "vesper"                 "Meta+Shift+M" 301989965
 install_kde_shortcut "vesper-like.desktop"    "Vesper: Like Current Track"   "$BIN_DIR/vesper like"    "emblem-favorite"        "Meta+Alt+L"   402653260
 install_kde_shortcut "vesper-dislike.desktop" "Vesper: Dislike & Skip Track" "$BIN_DIR/vesper dislike" "dialog-cancel"          "Meta+Alt+D"   402653252
-install_kde_shortcut "vesper-shazam.desktop"  "Vesper: Shazam System Audio"  "$BIN_DIR/vesper shazam"  "audio-input-microphone" "Meta+Alt+S"   402653267
+install_kde_shortcut "vesper-identify.desktop"  "Vesper: Identify Track"  "$BIN_DIR/vesper identify"  "audio-input-microphone" "Meta+Alt+S"   402653267
 
 echo "==> Installing Plasma 6 Now-Playing widget (org.kde.plasma.vesper)..."
 if [[ -d "$SCRIPT_DIR/kde/org.kde.plasma.vesper" ]]; then
@@ -124,7 +125,7 @@ command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f "$HOME/.local/share/icons/hicolor" >/dev/null 2>&1 || true
 
 echo "==> Installed: $BIN_DIR/vesper"
-echo "==> Shortcuts: Meta+Shift+M (toggle), Meta+Alt+L (like), Meta+Alt+D (dislike), Meta+Alt+S (shazam)"
+echo "==> Shortcuts: Meta+Shift+M (toggle), Meta+Alt+L (like), Meta+Alt+D (dislike), Meta+Alt+S (identify)"
 echo "==> Plasma 6 widget: $PLASMOID_DIR"
 echo "==> Vault sync timer: vesper-vault-sync.timer (daily)"
 
