@@ -253,11 +253,24 @@ pub fn spawn_sink_watcher(control_tx: Sender<ExternalControl>) {
                 .unwrap_or(false);
 
             loop {
-                let Ok(mut child) = Command::new("pactl")
-                    .args(["subscribe"])
+                let parent_pid = unsafe { libc::getpid() };
+                let mut cmd = Command::new("pactl");
+                cmd.args(["subscribe"])
                     .stdout(Stdio::piped())
-                    .stderr(Stdio::null())
-                    .spawn()
+                    .stderr(Stdio::null());
+                unsafe {
+                    use std::os::unix::process::CommandExt;
+                    cmd.pre_exec(move || {
+                        if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) != 0 {
+                            return Err(std::io::Error::last_os_error());
+                        }
+                        if libc::getppid() != parent_pid {
+                            libc::_exit(0);
+                        }
+                        Ok(())
+                    });
+                }
+                let Ok(mut child) = cmd.spawn()
                 else {
                     // pactl unavailable; retry later without spinning
                     thread::sleep(Duration::from_secs(30));
