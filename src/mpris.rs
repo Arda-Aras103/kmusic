@@ -669,7 +669,7 @@ fn spawn_shutdown_watchers(
         });
     }
 
-    // 3. systemd-logind system bus: `PrepareForShutdown(true)`
+    // 3. systemd-logind system bus: `PrepareForShutdown(true)` -> Quit, `PrepareForSleep(true)` -> Pause
     tokio::spawn(async move {
         use futures_lite::StreamExt;
 
@@ -686,12 +686,46 @@ fn spawn_shutdown_watchers(
         else {
             return;
         };
-        let Ok(mut stream) = proxy.receive_signal("PrepareForShutdown").await else {
+        let mut shutdown_stream = proxy.receive_signal("PrepareForShutdown").await.ok();
+        let mut sleep_stream = proxy.receive_signal("PrepareForSleep").await.ok();
+        if shutdown_stream.is_none() && sleep_stream.is_none() {
             return;
-        };
-        while let Some(msg) = stream.next().await {
-            if msg.body().deserialize::<bool>().unwrap_or(false) {
-                let _ = control_tx.send(ExternalControl::Quit);
+        }
+        loop {
+            let next_shutdown = async {
+                match shutdown_stream.as_mut() {
+                    Some(s) => s.next().await,
+                    None => std::future::pending().await,
+                }
+            };
+            let next_sleep = async {
+                match sleep_stream.as_mut() {
+                    Some(s) => s.next().await,
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                msg = next_shutdown => {
+                    match msg {
+                        Some(m) if m.body().deserialize::<bool>().unwrap_or(false) => {
+                            let _ = control_tx.send(ExternalControl::Quit);
+                            break;
+                        }
+                        None => shutdown_stream = None,
+                        _ => {}
+                    }
+                }
+                msg = next_sleep => {
+                    match msg {
+                        Some(m) if m.body().deserialize::<bool>().unwrap_or(false) => {
+                            let _ = control_tx.send(ExternalControl::Pause);
+                        }
+                        None => sleep_stream = None,
+                        _ => {}
+                    }
+                }
+            }
+            if shutdown_stream.is_none() && sleep_stream.is_none() {
                 break;
             }
         }
