@@ -646,7 +646,7 @@ pub fn render_offline(
                                             if ui
                                                 .small_button(format!("↓ {}", fmt.short_label()))
                                                 .on_hover_text(format!(
-                                                    "Save to ~/Music/Vesper as {}",
+                                                    "Save to ~/Downloads/Vesper as {}",
                                                     fmt.short_label()
                                                 ))
                                                 .clicked()

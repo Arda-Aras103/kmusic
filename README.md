@@ -52,7 +52,7 @@ flowchart LR
 - **Full YouTube Music Account & Playlist Sync:**
   - Safely reads Zen Browser / Firefox `cookies.sqlite` via a read-only temp snapshot (with Brand Account `X-Goog-PageId` auto-detection) using `SAPISIDHASH`.
   - Liked Songs, Library Playlists, History, cleaned Home feed (with stale-while-revalidate instant startup), Artist pages, Search with filters & history, Radio/Autoplay, Thumbs Up/Down.
-  - Create playlists, add/remove tracks (`ACTION_REMOVE_VIDEO`), **Save Queue as Playlist**, and opt-in **Offline Export** (`--features offline-export`: single track or playlist/album in OPUS, MP3, or M4A to `~/Music/Vesper/`).
+  - Create playlists, add/remove tracks (`ACTION_REMOVE_VIDEO`), **Save Queue as Playlist**, and opt-in **Offline Export** (`--features offline-export`: single track or playlist/album in OPUS, MP3, or M4A to `~/Downloads/Vesper/`).
 - **Discovery Vault & Daily Sync:** Tracks liked, disliked, and ≥70%-listened songs in `~/.config/vesper/vault.json` with *Fresh Discovery Mode* (hides already-seen tracks from Home & Radio), manual account sync, and a daily `systemd --user` timer (`vesper-vault-sync.timer`).
 - **Opt-In Track ID (`--features track-id`):** One-click PipeWire system-audio identification via `songrec` or `uv`, usable from the UI or globally via `Meta+Alt+S` with KDE notifications.
 - **Deep KDE Plasma 6 / Fedora Integration:**

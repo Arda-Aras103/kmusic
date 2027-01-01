@@ -41,7 +41,7 @@ impl DownloadedItem {
 
 pub fn downloads_dir() -> PathBuf {
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()));
-    let dir = home.join("Music").join("Vesper");
+    let dir = home.join("Downloads").join("Vesper");
     let _ = fs::create_dir_all(&dir);
     dir
 }

@@ -3850,7 +3850,7 @@ impl Controller {
                     match res {
                         Ok(item) => {
                             s.status_toast = Some(format!(
-                                "Downloaded ({}) → ~/Music/Vesper/{}",
+                                "Downloaded ({}) → ~/Downloads/Vesper/{}",
                                 item.format,
                                 item.path
                                     .file_name()
