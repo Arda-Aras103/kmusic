@@ -1,9 +1,28 @@
 use serde_json::Value;
 use std::fs;
-use std::path::PathBuf;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const SONGREC_FLATPAK_ID: &str = "re.fossplant.songrec";
+
+fn track_id_dir_in(base_cache: &Path) -> Result<PathBuf, String> {
+    let dir = base_cache.join("track_id");
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create track_id cache dir: {e}"))?;
+    #[cfg(unix)]
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))
+        .map_err(|e| format!("Failed to set track_id dir permissions: {e}"))?;
+    Ok(dir)
+}
+
+fn track_id_dir() -> Result<PathBuf, String> {
+    track_id_dir_in(&crate::config::cache_dir())
+}
+
+fn flatpak_filesystem_arg(track_dir: &Path) -> String {
+    format!("--filesystem={}:ro", track_dir.display())
+}
 
 #[derive(Debug, Clone)]
 pub struct TrackIdMatch {
@@ -84,7 +103,8 @@ pub fn recognize_system_audio() -> Result<TrackIdMatch, String> {
     })?;
 
     let monitor = detect_default_monitor();
-    let cache_tmp = crate::config::cache_dir().join(format!(
+    let track_dir = track_id_dir()?;
+    let cache_tmp = track_dir.join(format!(
         "track_id_{}_{}.wav",
         std::process::id(),
         std::time::SystemTime::now()
@@ -133,11 +153,11 @@ pub fn recognize_system_audio() -> Result<TrackIdMatch, String> {
             c
         }
         SongRecBackend::Flatpak => {
-            let cache_parent = crate::config::cache_dir();
+            let fs_arg = flatpak_filesystem_arg(&track_dir);
             let mut c = Command::new("flatpak");
             c.args([
                 "run",
-                &format!("--filesystem={}:ro", cache_parent.display()),
+                &fs_arg,
                 SONGREC_FLATPAK_ID,
                 "audio-file-to-recognized-song",
             ])
@@ -241,5 +261,29 @@ mod tests {
         assert_eq!(m.cover_url.as_deref(), Some("https://img/a.jpg"));
 
         assert!(parse_songrec_json(r#"{"matches":[]}"#).is_err());
+    }
+
+    #[test]
+    fn test_track_id_isolated_dir_and_flatpak_mount() {
+        let base = std::env::temp_dir().join(format!("vesper_track_id_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+
+        let dir = track_id_dir_in(&base).expect("should create track_id subdir");
+        assert_eq!(dir, base.join("track_id"));
+        assert_ne!(dir, base);
+        assert!(dir.is_dir());
+
+        #[cfg(unix)]
+        {
+            let mode = fs::metadata(&dir).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o700);
+        }
+
+        let fs_arg = flatpak_filesystem_arg(&dir);
+        assert_eq!(fs_arg, format!("--filesystem={}:ro", dir.display()));
+        assert!(fs_arg.ends_with("/track_id:ro"));
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

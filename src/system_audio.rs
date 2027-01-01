@@ -1,12 +1,66 @@
 use crate::models::SinkPresetRule;
 use crate::mpris::ExternalControl;
 use crossbeam_channel::Sender;
-use std::fs;
-use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::fs::{self, OpenOptions};
+use std::io::{BufRead, BufReader, Write};
+#[cfg(unix)]
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
+
+static KWIN_SCRIPT_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn kwin_script_dir_from(
+    xdg_runtime_dir: Option<&str>,
+    fallback_cache_dir: &Path,
+) -> Result<PathBuf, String> {
+    if let Some(runtime) = xdg_runtime_dir.map(str::trim).filter(|s| !s.is_empty()) {
+        let dir = PathBuf::from(runtime).join("vesper-kwin");
+        if fs::create_dir_all(&dir).is_ok() {
+            #[cfg(unix)]
+            let _ = fs::set_permissions(&dir, fs::Permissions::from_mode(0o700));
+            return Ok(dir);
+        }
+    }
+    let dir = fallback_cache_dir.join("kwin");
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create kwin script dir: {e}"))?;
+    #[cfg(unix)]
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))
+        .map_err(|e| format!("Failed to set kwin script dir permissions: {e}"))?;
+    Ok(dir)
+}
+
+fn kwin_script_dir() -> Result<PathBuf, String> {
+    let runtime = std::env::var("XDG_RUNTIME_DIR").ok();
+    kwin_script_dir_from(runtime.as_deref(), &crate::config::cache_dir())
+}
+
+fn write_temp_kwin_script(dir: &Path, body: &str) -> Result<PathBuf, String> {
+    let seq = KWIN_SCRIPT_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let tmp_name = format!(
+        "vesper_kwin_{}_{}_{}.js",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0),
+        seq
+    );
+    let tmp_path = dir.join(tmp_name);
+    let mut opts = OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let mut file = opts
+        .open(&tmp_path)
+        .map_err(|e| format!("Failed to create KWin script file: {e}"))?;
+    file.write_all(body.as_bytes())
+        .map_err(|e| format!("Failed to write KWin script file: {e}"))?;
+    Ok(tmp_path)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SinkKind {
@@ -458,18 +512,12 @@ for (var i = 0; i < wins.length; i++) {
         }
     };
 
-    let tmp_name = format!(
-        "vesper_kwin_{}_{}.js",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
-    );
-    let tmp_path = std::env::temp_dir().join(&tmp_name);
-    if fs::write(&tmp_path, body).is_err() {
+    let Ok(script_dir) = kwin_script_dir() else {
         return false;
-    }
+    };
+    let Ok(tmp_path) = write_temp_kwin_script(&script_dir, body) else {
+        return false;
+    };
     let script_id = format!("vesper_ctl_{}", std::process::id());
 
     let load_out = Command::new("qdbus-qt6")
@@ -583,5 +631,40 @@ mod tests {
             preset_for_sink_description_with_rules("Built-in Speakers", &rules),
             None
         );
+    }
+
+    #[test]
+    fn test_kwin_script_dir_and_secure_file_creation() {
+        let base =
+            std::env::temp_dir().join(format!("vesper_kwin_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let runtime_dir = base.join("runtime");
+        let cache_dir = base.join("cache");
+        fs::create_dir_all(&runtime_dir).unwrap();
+        fs::create_dir_all(&cache_dir).unwrap();
+
+        let dir_from_xdg =
+            kwin_script_dir_from(runtime_dir.to_str(), &cache_dir).expect("xdg runtime dir");
+        assert_eq!(dir_from_xdg, runtime_dir.join("vesper-kwin"));
+
+        let dir_fallback = kwin_script_dir_from(None, &cache_dir).expect("fallback cache dir");
+        assert_eq!(dir_fallback, cache_dir.join("kwin"));
+        #[cfg(unix)]
+        {
+            let mode = fs::metadata(&dir_fallback).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o700);
+        }
+
+        let p1 = write_temp_kwin_script(&dir_fallback, "console.log(1);").unwrap();
+        let p2 = write_temp_kwin_script(&dir_fallback, "console.log(2);").unwrap();
+        assert_ne!(p1, p2);
+        assert_eq!(fs::read_to_string(&p1).unwrap(), "console.log(1);");
+        #[cfg(unix)]
+        {
+            let mode = fs::metadata(&p1).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+        }
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

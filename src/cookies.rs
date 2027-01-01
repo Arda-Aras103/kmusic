@@ -2,8 +2,9 @@ use crate::config::cache_dir;
 use rusqlite::Connection;
 use sha1::{Digest, Sha1};
 use std::collections::BTreeMap;
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -310,20 +311,51 @@ fn copy_sqlite_with_sidecars(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn write_netscape_cookies(entries: &[CookieEntry]) -> Result<PathBuf, String> {
-    let out = cache_dir().join("ytdlp_cookies.txt");
+fn sanitize_tsv_field(raw: &str) -> String {
+    raw.chars()
+        .filter(|&c| c != '\r' && c != '\n' && c != '\t')
+        .collect()
+}
+
+fn write_netscape_cookies_to(out: &Path, entries: &[CookieEntry]) -> Result<PathBuf, String> {
+    if let Some(parent) = out.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
     let mut buf = String::from("# Netscape HTTP Cookie File\n");
     for e in entries {
-        let include_sub = if e.host.starts_with('.') { "TRUE" } else { "FALSE" };
+        let host = sanitize_tsv_field(&e.host);
+        let path = sanitize_tsv_field(&e.path);
+        let name = sanitize_tsv_field(&e.name);
+        let value = sanitize_tsv_field(&e.value);
+        let include_sub = if host.starts_with('.') {
+            "TRUE"
+        } else {
+            "FALSE"
+        };
         let secure = if e.is_secure { "TRUE" } else { "FALSE" };
         buf.push_str(&format!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
-            e.host, include_sub, e.path, secure, e.expiry, e.name, e.value
+            "{host}\t{include_sub}\t{path}\t{secure}\t{}\t{name}\t{value}\n",
+            e.expiry
         ));
     }
-    fs::write(&out, buf).map_err(|e| e.to_string())?;
-    fs::set_permissions(&out, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
-    Ok(out)
+    let tmp = out.with_extension("txt.tmp");
+    let mut file = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .mode(0o600)
+        .open(&tmp)
+        .map_err(|e| e.to_string())?;
+    file.set_permissions(fs::Permissions::from_mode(0o600))
+        .map_err(|e| e.to_string())?;
+    file.write_all(buf.as_bytes()).map_err(|e| e.to_string())?;
+    drop(file);
+    fs::rename(&tmp, out).map_err(|e| e.to_string())?;
+    Ok(out.to_path_buf())
+}
+
+fn write_netscape_cookies(entries: &[CookieEntry]) -> Result<PathBuf, String> {
+    write_netscape_cookies_to(&cache_dir().join("ytdlp_cookies.txt"), entries)
 }
 
 #[cfg(test)]
@@ -342,5 +374,38 @@ mod tests {
         let auth = AuthCookies::from_manual_header("PREF=tz=Europe.Istanbul; SAPISID=abc/123; SID=xyz");
         assert!(auth.is_authenticated());
         assert_eq!(auth.sapisid.as_deref(), Some("abc/123"));
+    }
+
+    #[test]
+    fn test_write_netscape_cookies_0600_and_tsv_sanitization() {
+        let dir = std::env::temp_dir().join(format!("vesper_cookies_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let out = dir.join("ytdlp_cookies.txt");
+
+        let entries = vec![CookieEntry {
+            host: ".youtube.com".into(),
+            path: "/".into(),
+            is_secure: true,
+            expiry: 1800000000,
+            name: "SAP\tIS\r\nID".into(),
+            value: "val\t1\r\ninjected\trow".into(),
+        }];
+
+        let written = write_netscape_cookies_to(&out, &entries).expect("write should succeed");
+        assert_eq!(written, out);
+
+        let mode = fs::metadata(&out).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+
+        let content = fs::read_to_string(&out).unwrap();
+        let lines: Vec<&str> = content.lines().collect();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0], "# Netscape HTTP Cookie File");
+        let cols: Vec<&str> = lines[1].split('\t').collect();
+        assert_eq!(cols.len(), 7);
+        assert_eq!(cols[5], "SAPISID");
+        assert_eq!(cols[6], "val1injectedrow");
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

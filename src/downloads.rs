@@ -268,15 +268,27 @@ pub fn list_downloaded_files() -> Vec<DownloadedItem> {
     items
 }
 
-pub fn delete_downloaded_file(path: &Path) -> Result<(), String> {
-    let dir = downloads_dir();
-    fs::remove_file(path).map_err(|e| format!("Dosya silinemedi: {e}"))?;
-    if let Some(fname) = path.file_name().and_then(|s| s.to_str()) {
-        let mut idx = load_downloads_index(&dir);
+fn delete_downloaded_file_in(dir: &Path, path: &Path) -> Result<(), String> {
+    let canonical_dir =
+        fs::canonicalize(dir).map_err(|e| format!("İndirme klasörü doğrulanamadı: {e}"))?;
+    let canonical_path =
+        fs::canonicalize(path).map_err(|e| format!("Dosya yolu doğrulanamadı: {e}"))?;
+    if !canonical_path.starts_with(&canonical_dir) || canonical_path == canonical_dir {
+        return Err(
+            "Geçersiz silme yolu: yalnızca indirme klasöründeki dosyalar silinebilir".into(),
+        );
+    }
+    fs::remove_file(&canonical_path).map_err(|e| format!("Dosya silinemedi: {e}"))?;
+    if let Some(fname) = canonical_path.file_name().and_then(|s| s.to_str()) {
+        let mut idx = load_downloads_index(&canonical_dir);
         idx.remove(fname);
-        save_downloads_index(&dir, &idx);
+        save_downloads_index(&canonical_dir, &idx);
     }
     Ok(())
+}
+
+pub fn delete_downloaded_file(path: &Path) -> Result<(), String> {
+    delete_downloaded_file_in(&downloads_dir(), path)
 }
 
 fn download_cover_file(url: &str, dest: &Path) -> Result<(), String> {
@@ -322,5 +334,47 @@ mod tests {
             "Artist _ Title_ Best__"
         );
         assert_eq!(sanitize_filename("   "), "track");
+    }
+
+    #[test]
+    fn test_delete_downloaded_file_rejects_path_traversal() {
+        let root = std::env::temp_dir().join(format!("vesper_dl_del_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let dl_dir = root.join("downloads");
+        fs::create_dir_all(&dl_dir).unwrap();
+
+        let outside = root.join("outside.txt");
+        fs::write(&outside, "keep me").unwrap();
+
+        let inside = dl_dir.join("song.opus");
+        fs::write(&inside, "delete me").unwrap();
+
+        // Reject relative traversal escaping downloads_dir
+        let traversal = dl_dir.join("../outside.txt");
+        assert!(delete_downloaded_file_in(&dl_dir, &traversal).is_err());
+        assert!(outside.is_file());
+
+        // Reject direct outside path
+        assert!(delete_downloaded_file_in(&dl_dir, &outside).is_err());
+        assert!(outside.is_file());
+
+        // Reject deleting downloads_dir itself
+        assert!(delete_downloaded_file_in(&dl_dir, &dl_dir).is_err());
+        assert!(dl_dir.is_dir());
+
+        // Reject symlink inside downloads_dir pointing outside
+        #[cfg(unix)]
+        {
+            let link = dl_dir.join("evil_link.opus");
+            std::os::unix::fs::symlink(&outside, &link).unwrap();
+            assert!(delete_downloaded_file_in(&dl_dir, &link).is_err());
+            assert!(outside.is_file());
+        }
+
+        // Allow deleting legitimate file inside downloads_dir
+        assert!(delete_downloaded_file_in(&dl_dir, &inside).is_ok());
+        assert!(!inside.exists());
+
+        let _ = fs::remove_dir_all(&root);
     }
 }

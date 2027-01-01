@@ -1,7 +1,10 @@
 use crate::models::{AppConfig, DiscoveryVault, HomeShelf, PlaybackSessionState};
 use directories::ProjectDirs;
 use std::collections::BTreeSet;
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+#[cfg(unix)]
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -86,14 +89,29 @@ pub fn load_config() -> AppConfig {
     }
 }
 
-pub fn save_config(cfg: &AppConfig) {
-    let path = config_file_path();
+pub fn save_config_to(path: &Path, cfg: &AppConfig) {
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
     if let Ok(json) = serde_json::to_string_pretty(cfg) {
         let tmp = path.with_extension("json.tmp");
-        if fs::write(&tmp, json).is_ok() {
-            let _ = fs::rename(&tmp, &path);
+        let mut opts = OpenOptions::new();
+        opts.create(true).truncate(true).write(true);
+        #[cfg(unix)]
+        opts.mode(0o600);
+        if let Ok(mut file) = opts.open(&tmp) {
+            #[cfg(unix)]
+            let _ = file.set_permissions(fs::Permissions::from_mode(0o600));
+            if file.write_all(json.as_bytes()).is_ok() {
+                drop(file);
+                let _ = fs::rename(&tmp, path);
+            }
         }
     }
+}
+
+pub fn save_config(cfg: &AppConfig) {
+    save_config_to(&config_file_path(), cfg);
 }
 
 pub fn load_session_state_from(path: &Path) -> PlaybackSessionState {
@@ -273,6 +291,35 @@ mod tests {
         save_home_cache_to(&path, &shelves);
         let loaded = load_home_cache_from(&path);
         assert_eq!(loaded, shelves);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_save_config_permissions_0600() {
+        let dir = std::env::temp_dir().join(format!("vesper_cfg_perms_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let path = dir.join("config.json");
+
+        let cfg = AppConfig {
+            manual_cookie_header: Some("SAPISID=secret_value".into()),
+            ..Default::default()
+        };
+
+        save_config_to(&path, &cfg);
+        assert!(path.is_file());
+
+        #[cfg(unix)]
+        {
+            let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+        }
+
+        let loaded: AppConfig = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(
+            loaded.manual_cookie_header.as_deref(),
+            Some("SAPISID=secret_value")
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }
