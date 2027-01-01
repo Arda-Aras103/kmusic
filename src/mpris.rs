@@ -541,6 +541,163 @@ pub fn call_remote_command(cmd: &str, arg: Option<&str>) -> Result<Option<String
     }
 }
 
+/// Returns `true` if the desktop session or OS is currently shutting down / logging out.
+/// Checked synchronously when the compositor sends a window-close event so `close_to_tray`
+/// never blocks KDE Plasma shutdown/logout even if the close event arrives before D-Bus signals.
+pub fn is_session_shutting_down() -> bool {
+    if let Ok(conn) = zbus::blocking::Connection::session() {
+        // 1. KDE Plasma 6 activates `org.kde.Shutdown` (`plasma-shutdown`) on logout/reboot/shutdown.
+        if let Ok(reply) = conn.call_method(
+            Some("org.freedesktop.DBus"),
+            "/org/freedesktop/DBus",
+            Some("org.freedesktop.DBus"),
+            "NameHasOwner",
+            &("org.kde.Shutdown",),
+        ) {
+            if reply.body().deserialize::<bool>().unwrap_or(false) {
+                return true;
+            }
+        }
+        // 2. Fallback: KSMServer exposes `isShuttingDown()`.
+        if let Ok(reply) = conn.call_method(
+            Some("org.kde.ksmserver"),
+            "/KSMServer",
+            Some("org.kde.KSMServerInterface"),
+            "isShuttingDown",
+            &(),
+        ) {
+            if reply.body().deserialize::<bool>().unwrap_or(false) {
+                return true;
+            }
+        }
+    }
+    // 3. System-wide fallback: systemd-logind `PreparingForShutdown` property.
+    if let Ok(sys_conn) = zbus::blocking::Connection::system() {
+        if let Ok(reply) = sys_conn.call_method(
+            Some("org.freedesktop.login1"),
+            "/org/freedesktop/login1",
+            Some("org.freedesktop.DBus.Properties"),
+            "Get",
+            &("org.freedesktop.login1.Manager", "PreparingForShutdown"),
+        ) {
+            if let Ok(val) = reply.body().deserialize::<OwnedValue>() {
+                if bool::try_from(&val).unwrap_or(false) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Spawns lightweight async watchers on the existing MPRIS Tokio runtime so Vesper exits cleanly
+/// (saving session state & stopping audio) on POSIX termination signals, KDE Plasma shutdown,
+/// or systemd-logind `PrepareForShutdown`.
+fn spawn_shutdown_watchers(
+    session_conn: Option<zbus::Connection>,
+    control_tx: Sender<ExternalControl>,
+) {
+    // 1. POSIX signals: SIGTERM, SIGINT, SIGHUP
+    let sig_tx = control_tx.clone();
+    tokio::spawn(async move {
+        use tokio::signal::unix::{signal, SignalKind};
+
+        let mut sigterm = signal(SignalKind::terminate()).ok();
+        let mut sigint = signal(SignalKind::interrupt()).ok();
+        let mut sighup = signal(SignalKind::hangup()).ok();
+
+        let wait_term = async {
+            if let Some(ref mut s) = sigterm {
+                s.recv().await
+            } else {
+                std::future::pending().await
+            }
+        };
+        let wait_int = async {
+            if let Some(ref mut s) = sigint {
+                s.recv().await
+            } else {
+                std::future::pending().await
+            }
+        };
+        let wait_hup = async {
+            if let Some(ref mut s) = sighup {
+                s.recv().await
+            } else {
+                std::future::pending().await
+            }
+        };
+
+        tokio::select! {
+            _ = wait_term => {}
+            _ = wait_int => {}
+            _ = wait_hup => {}
+        }
+        let _ = sig_tx.send(ExternalControl::Quit);
+    });
+
+    // 2. KDE Plasma 6 session bus: `org.kde.Shutdown` acquiring ownership means logout/shutdown started.
+    if let Some(conn) = session_conn {
+        let kde_tx = control_tx.clone();
+        tokio::spawn(async move {
+            use futures_lite::StreamExt;
+
+            let Ok(dbus) = zbus::fdo::DBusProxy::new(&conn).await else {
+                return;
+            };
+            if dbus
+                .name_has_owner("org.kde.Shutdown".try_into().unwrap())
+                .await
+                .unwrap_or(false)
+            {
+                let _ = kde_tx.send(ExternalControl::Quit);
+                return;
+            }
+            let Ok(mut stream) = dbus.receive_name_owner_changed().await else {
+                return;
+            };
+            while let Some(sig) = stream.next().await {
+                if let Ok(args) = sig.args() {
+                    if args.name().as_str() == "org.kde.Shutdown"
+                        && args.new_owner().as_ref().is_some_and(|o| !o.is_empty())
+                    {
+                        let _ = kde_tx.send(ExternalControl::Quit);
+                        break;
+                    }
+                }
+            }
+        });
+    }
+
+    // 3. systemd-logind system bus: `PrepareForShutdown(true)`
+    tokio::spawn(async move {
+        use futures_lite::StreamExt;
+
+        let Ok(sys_conn) = zbus::Connection::system().await else {
+            return;
+        };
+        let Ok(proxy) = zbus::Proxy::new(
+            &sys_conn,
+            "org.freedesktop.login1",
+            "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager",
+        )
+        .await
+        else {
+            return;
+        };
+        let Ok(mut stream) = proxy.receive_signal("PrepareForShutdown").await else {
+            return;
+        };
+        while let Some(msg) = stream.next().await {
+            if msg.body().deserialize::<bool>().unwrap_or(false) {
+                let _ = control_tx.send(ExternalControl::Quit);
+                break;
+            }
+        }
+    });
+}
+
 pub fn spawn_mpris_server(
     shared_snap: Arc<RwLock<PlaybackSnapshot>>,
     control_tx: Sender<ExternalControl>,
@@ -595,8 +752,13 @@ pub fn spawn_mpris_server(
                     }
                 }
                 let Some(conn) = conn_opt else {
+                    // Even if MPRIS registration failed, still watch OS signals / shutdown.
+                    spawn_shutdown_watchers(None, control_tx.clone());
+                    let _ = rx.recv().await;
                     return;
                 };
+
+                spawn_shutdown_watchers(Some(conn.clone()), control_tx.clone());
 
                 let Ok(iface_ref) = conn
                     .object_server()

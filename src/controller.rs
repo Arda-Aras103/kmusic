@@ -1104,6 +1104,9 @@ impl Controller {
     }
 
     fn shutdown(&mut self) {
+        static SHUTDOWN_FALLBACK_ARMED: std::sync::atomic::AtomicBool =
+            std::sync::atomic::AtomicBool::new(false);
+
         let live_pos = if self.has_active_audio {
             Some(self.audio.position_secs())
         } else {
@@ -1123,10 +1126,20 @@ impl Controller {
             save_vault(&s.vault);
         }
         self.egui_ctx
-            .send_viewport_cmd(egui::ViewportCommand::Visible(true));
-        self.egui_ctx
             .send_viewport_cmd(egui::ViewportCommand::Close);
         self.egui_ctx.request_repaint();
+
+        // Safety net: on Wayland when the window is hidden/minimized to tray, winit/eframe may
+        // not pump the Close viewport command promptly. State is already flushed and audio stopped,
+        // so exit cleanly after a short grace window if the main event loop hasn't terminated.
+        if !SHUTDOWN_FALLBACK_ARMED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            let _ = thread::Builder::new()
+                .name("vesper-exit-guard".into())
+                .spawn(|| {
+                    thread::sleep(Duration::from_millis(1200));
+                    std::process::exit(0);
+                });
+        }
     }
 
     fn request_ui_repaint(&self) {

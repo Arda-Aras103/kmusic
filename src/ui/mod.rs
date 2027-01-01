@@ -539,12 +539,15 @@ impl eframe::App for VesperApp {
                 .read()
                 .map(|s| (s.config.close_to_tray, s.should_quit))
                 .unwrap_or((false, true));
-            if close_to_tray && !should_quit {
+            if close_to_tray && !should_quit && !crate::mpris::is_session_shutting_down() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 // On KDE Wayland, avoid winit's `Visible(false)` which unmaps the surface and breaks restore.
                 // Delegate hiding cleanly to KWin scripting (minimized + skipTaskbar), with Minimized fallback.
                 let _ = self.ctrl.cmd_tx.send(AppCommand::HideWindow);
                 return;
+            }
+            if let Ok(mut s) = self.ctrl.state.write() {
+                s.should_quit = true;
             }
         }
 

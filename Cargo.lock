@@ -3611,6 +3611,7 @@ dependencies = [
  "crossbeam-channel",
  "directories",
  "eframe",
+ "futures-lite",
  "hex",
  "image",
  "ksni",
