@@ -10,7 +10,7 @@ pub const BORDER: Color32 = Color32::from_rgb(47, 53, 73); // #2f3549
 pub const BORDER_STRONG: Color32 = Color32::from_rgb(59, 66, 97); // #3b4261
 pub const TEXT: Color32 = Color32::from_rgb(192, 202, 245); // #c0caf5
 pub const TEXT_MUTED: Color32 = Color32::from_rgb(169, 177, 214); // #a9b1d6
-pub const TEXT_DIM: Color32 = Color32::from_rgb(86, 95, 137); // #565f89
+pub const TEXT_DIM: Color32 = Color32::from_rgb(130, 139, 184); // #828bb8 (WCAG AA >= 4.5:1)
 pub const ACCENT: Color32 = Color32::from_rgb(122, 162, 247); // #7aa2f7
 pub const ACCENT_PURPLE: Color32 = Color32::from_rgb(187, 154, 247); // #bb9af7
 pub const GREEN: Color32 = Color32::from_rgb(158, 206, 106); // #9ece6a
