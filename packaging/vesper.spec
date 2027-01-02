@@ -2,7 +2,7 @@
 
 Name:           vesper
 Version:        0.1.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Lightweight native Rust YouTube Music desktop client for KDE Plasma
 
 License:        MIT
@@ -18,7 +18,7 @@ Requires:       libxkbcommon
 Requires:       mesa-libGL
 Requires:       opus
 Requires:       pulseaudio-libs
-Requires:       wayland-libs-client
+Requires:       libwayland-client
 Recommends:     ffmpeg
 Recommends:     yt-dlp
 Suggests:       easyeffects
@@ -51,6 +51,9 @@ cp -a kde/org.kde.plasma.vesper/. %{buildroot}%{_datadir}/plasma/plasmoids/org.k
 %{_datadir}/plasma/plasmoids/org.kde.plasma.vesper/
 
 %changelog
+* Sat Jan 02 2027 Arda Aras Cavdur <cavduraras103@gmail.com> - 0.1.1-2
+- Fix Fedora Wayland runtime dependency name (libwayland-client)
+
 * Wed Dec 30 2026 Arda Aras Cavdur <cavduraras103@gmail.com> - 0.1.1-1
 - Lean default release with opt-in track-id and offline-export Cargo features
 - Trimmed unused symphonia codecs and added Fedora/Wayland benchmarks
