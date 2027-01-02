@@ -61,7 +61,25 @@ flowchart LR
   - **Plasma 6 Top-Panel Widget (`org.kde.plasma.vesper`):** Compact Tokyo Night mini Now-Playing pill (`♪ Track — Artist` + `⏮ ⏯ ⏭ 👍 👎`).
   - **PipeWire Sink Awareness:** Auto-pauses when Bluetooth/headphones disconnect to laptop speakers and supports customizable **headphone → EasyEffects preset** rules in Settings.
 
-## Quick Start (Prebuilt Linux x86_64 Binary)
+## Quick Start
+
+### Fedora Linux (COPR)
+
+Available for Fedora 44, Fedora 45, and Rawhide (`x86_64`, includes the Plasma 6 top-panel widget):
+
+```bash
+sudo dnf copr enable ardaaras/vesper
+sudo dnf install vesper
+```
+
+Clean uninstall:
+
+```bash
+sudo dnf remove vesper
+sudo dnf copr remove ardaaras/vesper
+```
+
+### Prebuilt Linux x86_64 Binary
 
 Download the latest archive from [GitHub Releases](https://github.com/Arda-Aras103/vesper/releases/latest), verify the checksum, and run:
 
